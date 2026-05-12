@@ -12,20 +12,20 @@
     <section class="library-tools dream-panel">
       <div class="emotion-tags">
         <button
-          v-for="emotion in emotionOptions"
-          :key="emotion.key"
-          :class="{ active: selectedEmotion === emotion.label }"
-          :style="{ '--tag': emotion.tone }"
-          @click="selectedEmotion = selectedEmotion === emotion.label ? '' : emotion.label"
+          v-for="category in categories"
+          :key="category"
+          :class="{ active: selectedCategory === category }"
+          :style="{ '--tag': categoryTone(category) }"
+          @click="selectedCategory = selectedCategory === category ? '' : category"
         >
-          {{ emotion.label }}
+          {{ category }}
         </button>
       </div>
       <el-segmented v-model="sortBy" :options="['评分优先', '热度优先', '年份优先']" />
     </section>
 
     <section class="vault-grid">
-      <RouterLink v-for="movie in sortedMovies" :key="movie.id" :to="`/movies/${movie.id}`" class="vault-card">
+      <RouterLink v-for="movie in movies" :key="movie.id" :to="`/movies/${movie.id}`" class="vault-card">
         <img :src="movie.poster" :alt="movie.title" />
         <div class="vault-info">
           <span>{{ movie.emotionLabel }} 房间</span>
@@ -35,30 +35,69 @@
         </div>
       </RouterLink>
     </section>
+    <el-empty v-if="!loading && movies.length === 0" description="暂无电影数据" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { emotionOptions, movies } from '@/mock/movies';
+import { queryMoviesApi } from '@/api/modules/movie';
+import type { MovieListItemVO } from '@/api/types';
+import { movieEmotionLabel, movieGenres, posterForMovie } from '@/utils/moviePresentation';
 
 const keyword = ref('');
-const selectedEmotion = ref('');
+const selectedCategory = ref('');
 const sortBy = ref('评分优先');
+const loading = ref(false);
+const rows = ref<MovieListItemVO[]>([]);
+const categories = computed(() => Array.from(new Set(rows.value.flatMap((movie) => movie.categories))).slice(0, 8));
 
-const sortedMovies = computed(() => {
-  const list = movies.filter((movie) => {
-    const hitKeyword = !keyword.value || movie.title.includes(keyword.value);
-    const hitEmotion = !selectedEmotion.value || movie.emotionLabel === selectedEmotion.value;
-    return hitKeyword && hitEmotion;
-  });
-  return [...list].sort((a, b) => {
-    if (sortBy.value === '热度优先') return b.heat - a.heat;
-    if (sortBy.value === '年份优先') return b.year - a.year;
-    return b.rating - a.rating;
-  });
+const movies = computed(() => rows.value.map((movie) => ({
+  id: movie.id,
+  title: movie.title,
+  poster: posterForMovie(movie.id),
+  genre: movieGenres(movie),
+  rating: movie.score ?? 0,
+  emotionLabel: movieEmotionLabel(movie),
+  quote: movie.summary || '暂无简介'
+})));
+
+const sortParam = computed(() => {
+  if (sortBy.value === '年份优先') return 'releaseDate';
+  return 'score';
 });
+
+const categoryTone = (category: string) => {
+  const tones: Record<string, string> = {
+    科幻: '#f59e0b',
+    动画: '#3fbf8f',
+    悬疑: '#6c63ff',
+    爱情: '#ed6ea0',
+    剧情: '#64748b',
+    冒险: '#7dd3fc'
+  };
+  return tones[category] ?? '#7dd3fc';
+};
+
+const loadMovies = async () => {
+  loading.value = true;
+  try {
+    const res = await queryMoviesApi({
+      pageNo: 1,
+      pageSize: 30,
+      keyword: keyword.value,
+      categoryName: selectedCategory.value,
+      sortBy: sortParam.value
+    });
+    rows.value = res.data.code === 0 && res.data.data ? res.data.data.records : [];
+  } finally {
+    loading.value = false;
+  }
+};
+
+watch([keyword, selectedCategory, sortBy], loadMovies);
+onMounted(loadMovies);
 </script>
 
 <style scoped>

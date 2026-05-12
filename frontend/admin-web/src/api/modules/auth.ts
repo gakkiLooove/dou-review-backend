@@ -1,4 +1,5 @@
 import http from '@/api/http';
+import type { Result } from '@/api/types';
 
 export interface LoginDTO {
   mobile: string;
@@ -19,14 +20,6 @@ export interface AuthTokenVO {
   userId: number;
   roleCode: string;
   userInfo: UserInfo;
-}
-
-export interface Result<T> {
-  code: number;
-  message: string;
-  data: T;
-  traceId: string;
-  timestamp: string;
 }
 
 export const loginApi = (payload: LoginDTO) => http.post<Result<AuthTokenVO>>('/user/auth/login', payload);

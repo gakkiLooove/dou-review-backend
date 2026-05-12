@@ -63,7 +63,7 @@
           <div class="preview-cover">
             <img :src="selectedMovie.poster" :alt="selectedMovie.title" />
             <div>
-              <small>{{ selectedMovie.emotionLabel }} / {{ selectedMovie.year }}</small>
+            <small>{{ selectedMovie.emotionLabel }} / {{ selectedMovie.year }}</small>
               <h3>{{ selectedMovie.title }}</h3>
               <strong>★ {{ form.rating || selectedMovie.rating }}</strong>
             </div>
@@ -90,21 +90,59 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { emotionOptions, getMovieById, movies } from '@/mock/movies';
+import { useRoute, useRouter } from 'vue-router';
+import { queryMoviesApi } from '@/api/modules/movie';
+import { createReviewApi } from '@/api/modules/review';
+import type { MovieListItemVO } from '@/api/types';
+import { fallbackMovie, movieEmotionLabel, movieYear, posterForMovie } from '@/utils/moviePresentation';
+
+interface EmotionOption {
+  key: string;
+  label: string;
+  tone: string;
+}
+interface MovieOption {
+  id: number;
+  title: string;
+  poster: string;
+  emotionLabel: string;
+  year: string;
+  rating: number;
+}
+
+const route = useRoute();
+const router = useRouter();
+const movieRows = ref<MovieListItemVO[]>([]);
+const emotionOptions: EmotionOption[] = [
+  { key: 'heal', label: '治愈', tone: '#3fbf8f' },
+  { key: 'burn', label: '热血', tone: '#f25f4c' },
+  { key: 'mystery', label: '悬疑', tone: '#6c63ff' },
+  { key: 'romance', label: '浪漫', tone: '#ed6ea0' },
+  { key: 'alone', label: '孤独', tone: '#64748b' },
+  { key: 'shock', label: '震撼', tone: '#f59e0b' }
+];
 
 const form = reactive({
-  movieId: 1,
-  title: '时间不是敌人，遗忘才是',
-  rating: 9,
-  emotions: ['震撼'],
-  content: '它把宏大的宇宙尺度拍成一个关于牵挂的故事。真正让人记住的不是黑洞有多壮观，而是角色在时间面前仍然想把一句话送回家。',
+  movieId: Number(route.query.movieId ?? 1),
+  title: '',
+  rating: 8,
+  emotions: [] as string[],
+  content: '',
   spoiler: false,
   visibility: '公开'
 });
 
-const selectedMovie = computed(() => getMovieById(form.movieId));
+const movies = computed<MovieOption[]>(() => (movieRows.value.length ? movieRows.value : [fallbackMovie]).map((movie) => ({
+  id: movie.id,
+  title: movie.title,
+  poster: posterForMovie(movie.id),
+  emotionLabel: movieEmotionLabel(movie),
+  year: movieYear(movie),
+  rating: movie.score ?? 0
+})));
+const selectedMovie = computed(() => movies.value.find((movie) => movie.id === form.movieId) ?? movies.value[0]);
 const checks = computed(() => [
   { label: '标题像一张能被捡起的票', pass: form.title.length >= 8 },
   { label: '正文足够让人听见你的离场回声', pass: form.content.length >= 80 },
@@ -125,9 +163,43 @@ const toggleEmotion = (label: string) => {
   form.emotions.push(label);
 };
 
-const submitReview = () => {
-  ElMessage.success('演示模式：梦票已投递到放映室');
+const submitReview = async () => {
+  if (!form.movieId) {
+    ElMessage.warning('请先选择电影');
+    return;
+  }
+  if (form.content.length < 20) {
+    ElMessage.warning('正文至少写 20 个字');
+    return;
+  }
+  const decoratedContent = [
+    form.title ? `《${form.title}》` : '',
+    form.emotions.length ? `情绪：${form.emotions.join('、')}` : '',
+    form.content
+  ].filter(Boolean).join('\n\n');
+  const res = await createReviewApi({
+    movieId: form.movieId,
+    rating: form.rating,
+    content: decoratedContent,
+    spoiler: form.spoiler
+  });
+  if (res.data.code !== 0 || !res.data.data) {
+    ElMessage.error(res.data.message || '投递失败');
+    return;
+  }
+  ElMessage.success('梦票已投递，等待后台审核');
+  await router.push(`/reviews/${res.data.data.reviewId}`);
 };
+
+onMounted(async () => {
+  const res = await queryMoviesApi({ pageNo: 1, pageSize: 50, sortBy: 'score' });
+  if (res.data.code === 0 && res.data.data) {
+    movieRows.value = res.data.data.records;
+    if (!movieRows.value.some((movie) => movie.id === form.movieId)) {
+      form.movieId = movieRows.value[0]?.id ?? 0;
+    }
+  }
+});
 </script>
 
 <style scoped>

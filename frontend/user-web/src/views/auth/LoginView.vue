@@ -48,9 +48,9 @@ import { RouterLink } from 'vue-router';
 import type { FormInstance, FormRules } from 'element-plus';
 import { ElMessage } from 'element-plus';
 import { loginApi } from '@/api/modules/auth';
-import { buildDemoAuth, redirectByRole } from '@/utils/authRedirect';
+import { redirectByRole } from '@/utils/authRedirect';
 
-type DemoRole = 'USER' | 'CONTENT_AUDITOR' | 'SUPER_ADMIN';
+type DemoRole = 'USER' | 'ADMIN_CONTENT' | 'ADMIN_SUPER';
 
 const loading = ref(false);
 const formRef = ref<FormInstance>();
@@ -60,9 +60,14 @@ const form = reactive({
 });
 const demoIdentities: Array<{ roleCode: DemoRole; name: string; target: string }> = [
   { roleCode: 'USER', name: '普通观众', target: '梦境影院' },
-  { roleCode: 'CONTENT_AUDITOR', name: '内容审核员', target: '异常梦境处理台' },
-  { roleCode: 'SUPER_ADMIN', name: '超级管理员', target: '梦境控制室' }
+  { roleCode: 'ADMIN_CONTENT', name: '内容管理员', target: '异常梦境处理台' },
+  { roleCode: 'ADMIN_SUPER', name: '超级管理员', target: '梦境控制室' }
 ];
+const demoAccountMap: Record<DemoRole, { mobile: string; password: string }> = {
+  USER: { mobile: '13800000000', password: 'Demo123456' },
+  ADMIN_CONTENT: { mobile: '13800000001', password: 'Demo123456' },
+  ADMIN_SUPER: { mobile: '13800000002', password: 'Demo123456' }
+};
 const rules: FormRules<typeof form> = {
   mobile: [{ required: true, pattern: /^1\d{10}$/, message: '请输入有效手机号', trigger: 'blur' }],
   password: [{ required: true, min: 8, message: '密码至少8位', trigger: 'blur' }]
@@ -86,8 +91,18 @@ const submit = async () => {
 };
 
 const demoLogin = async (roleCode: DemoRole) => {
-  ElMessage.success('已装载演示身份');
-  await redirectByRole(buildDemoAuth(roleCode));
+  loading.value = true;
+  try {
+    const res = await loginApi(demoAccountMap[roleCode]);
+    if (res.data.code !== 0 || !res.data.data) {
+      ElMessage.error(res.data.message || '演示账号登录失败，请确认后端和数据库已启动');
+      return;
+    }
+    ElMessage.success('已登录演示身份');
+    await redirectByRole(res.data.data);
+  } finally {
+    loading.value = false;
+  }
 };
 </script>
 

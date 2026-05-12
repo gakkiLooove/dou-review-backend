@@ -71,7 +71,7 @@
         <button class="text-link" @click="$router.push('/movies')">查看全部胶片</button>
       </div>
       <div class="room-grid">
-        <RouterLink v-for="movie in movies" :key="movie.id" :to="`/movies/${movie.id}`" class="room-card">
+        <RouterLink v-for="movie in visibleMovies" :key="movie.id" :to="`/movies/${movie.id}`" class="room-card">
           <img :src="movie.poster" :alt="movie.title" />
           <div class="room-glow" />
           <div class="room-info">
@@ -89,19 +89,51 @@
         <h2>私人片单不是推荐算法，是今晚的月光路线</h2>
       </div>
       <div class="reel-track">
-        <span v-for="movie in rankedMovies" :key="movie.id">◌ {{ movie.title }} / {{ movie.emotionLabel }}</span>
+        <span v-for="movie in rankedMovies" :key="movie.id">◌ {{ movie.title }} / {{ movie.reason }}</span>
       </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { emotionOptions, getMoviesByEmotion, movies, type EmotionKey } from '@/mock/movies';
-import { featuredReviews } from '@/mock/reviews';
+import { queryMoviesApi } from '@/api/modules/movie';
+import { queryMovieReviewsApi } from '@/api/modules/review';
+import { queryRecommendationsApi } from '@/api/modules/recommendation';
+import type { MovieListItemVO, RecommendationVO, ReviewListItemVO } from '@/api/types';
+import { fallbackMovie, movieEmotionLabel, movieGenres, movieTone, movieYear, posterForMovie } from '@/utils/moviePresentation';
+
+type EmotionKey = 'heal' | 'burn' | 'mystery' | 'romance' | 'alone' | 'shock';
+interface EmotionOption {
+  key: EmotionKey;
+  label: string;
+  tone: string;
+  copy: string;
+}
+interface MovieCard {
+  id: number;
+  title: string;
+  poster: string;
+  genre: string[];
+  year: string;
+  rating: number;
+  emotionLabel: string;
+  quote: string;
+  reason: string;
+}
+interface FeaturedReview {
+  id: number;
+  title: string;
+  emotionLabel: string;
+  excerpt: string;
+  likes: number;
+}
 
 const selectedEmotion = ref<EmotionKey>('heal');
+const movieRows = ref<MovieListItemVO[]>([]);
+const reviewRows = ref<ReviewListItemVO[]>([]);
+const recommendationRows = ref<RecommendationVO[]>([]);
 const bubblePoints = [
   { x: '8%', y: '14%' },
   { x: '58%', y: '6%' },
@@ -111,10 +143,102 @@ const bubblePoints = [
   { x: '52%', y: '70%' }
 ];
 const noteRotations = [-3, 2.6, -1.5];
+const emotionOptions: EmotionOption[] = [
+  { key: 'heal', label: '治愈', tone: '#3fbf8f', copy: '适合疲惫的一天，用温柔故事恢复秩序感。' },
+  { key: 'burn', label: '热血', tone: '#f25f4c', copy: '高燃、逆转、群像，让观影情绪持续升温。' },
+  { key: 'mystery', label: '悬疑', tone: '#6c63ff', copy: '跟随线索进入迷雾，在反转中重新理解人物。' },
+  { key: 'romance', label: '浪漫', tone: '#ed6ea0', copy: '把未说出口的心事，交给光影里的相遇。' },
+  { key: 'alone', label: '孤独', tone: '#64748b', copy: '安静、克制、留白，适合一个人慢慢看完。' },
+  { key: 'shock', label: '震撼', tone: '#f59e0b', copy: '大银幕质感与强冲击叙事，留下很长的回声。' }
+];
+const categoryByEmotion: Record<EmotionKey, string> = {
+  heal: '动画',
+  burn: '冒险',
+  mystery: '悬疑',
+  romance: '爱情',
+  alone: '剧情',
+  shock: '科幻'
+};
 
 const activeEmotion = computed(() => emotionOptions.find((item) => item.key === selectedEmotion.value) ?? emotionOptions[0]);
-const featuredMovie = computed(() => getMoviesByEmotion(selectedEmotion.value)[0] ?? movies[0]);
-const rankedMovies = computed(() => [...movies].sort((a, b) => b.rating - a.rating).slice(0, 5));
+const movies = computed<MovieCard[]>(() => (movieRows.value.length ? movieRows.value : [fallbackMovie]).map(toMovieCard));
+const visibleMovies = computed(() => {
+  const label = categoryByEmotion[selectedEmotion.value];
+  const matched = movies.value.filter((movie) => movie.genre.includes(label));
+  return (matched.length ? matched : movies.value).slice(0, 6);
+});
+const featuredMovie = computed(() => visibleMovies.value[0] ?? toMovieCard(fallbackMovie));
+const rankedMovies = computed<MovieCard[]>(() => {
+  if (recommendationRows.value.length) {
+    const movieMap = new Map(movies.value.map((movie) => [movie.id, movie]));
+    return recommendationRows.value.reduce<MovieCard[]>((acc, item) => {
+      const movie = movieMap.get(item.movieId);
+      if (movie) {
+        acc.push({ ...movie, reason: item.reason });
+      }
+      return acc;
+    }, []).slice(0, 5);
+  }
+  return [...movies.value].sort((a, b) => b.rating - a.rating).slice(0, 5).map((movie) => ({ ...movie, reason: movie.emotionLabel }));
+});
+const featuredReviews = computed<FeaturedReview[]>(() => {
+  if (!reviewRows.value.length) {
+    return [
+      {
+        id: 0,
+        title: '等待第一张梦票',
+        emotionLabel: '新片场',
+        excerpt: '发布并审核通过的影评会出现在这里，成为首页的漂浮影评。',
+        likes: 0
+      }
+    ];
+  }
+  return reviewRows.value.slice(0, 3).map((review) => ({
+    id: review.reviewId,
+    title: review.movieTitle || '观影梦票',
+    emotionLabel: review.spoiler ? '剧透' : '影评',
+    excerpt: review.content,
+    likes: review.likeCount
+  }));
+});
+
+function toMovieCard(movie: MovieListItemVO): MovieCard {
+  return {
+    id: movie.id,
+    title: movie.title,
+    poster: posterForMovie(movie.id),
+    genre: movieGenres(movie),
+    year: movieYear(movie),
+    rating: movie.score ?? 0,
+    emotionLabel: movieEmotionLabel(movie),
+    quote: movie.summary || '这部电影还没有简介，等待后台补充。',
+    reason: movieEmotionLabel(movie)
+  };
+}
+
+onMounted(async () => {
+  try {
+    const [movieRes, recommendationRes] = await Promise.allSettled([
+      queryMoviesApi({ pageNo: 1, pageSize: 9, sortBy: 'score' }),
+      queryRecommendationsApi()
+    ]);
+    if (movieRes.status === 'fulfilled' && movieRes.value.data.code === 0 && movieRes.value.data.data) {
+      movieRows.value = movieRes.value.data.data.records;
+    }
+    if (recommendationRes.status === 'fulfilled' && recommendationRes.value.data.code === 0 && recommendationRes.value.data.data) {
+      recommendationRows.value = recommendationRes.value.data.data;
+    }
+    const firstMovie = movieRows.value[0];
+    if (firstMovie) {
+      const reviewRes = await queryMovieReviewsApi(firstMovie.id, { pageNo: 1, pageSize: 3 });
+      if (reviewRes.data.code === 0 && reviewRes.data.data) {
+        reviewRows.value = reviewRes.data.data.records;
+      }
+    }
+  } catch (error) {
+    console.error(error);
+  }
+});
 </script>
 
 <style scoped>

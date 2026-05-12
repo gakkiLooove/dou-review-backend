@@ -17,7 +17,7 @@
           <div class="ticket mini-ticket"><strong>{{ movie.year }}</strong><span>胶片年份</span></div>
         </div>
         <div class="actions">
-          <button class="primary-dream" @click="$router.push('/reviews/new')">写下梦票</button>
+          <button class="primary-dream" @click="$router.push(`/reviews/new?movieId=${movie.id}`)">写下梦票</button>
           <button class="ghost-dream">寄存片段</button>
           <button class="ghost-dream">点亮银幕</button>
         </div>
@@ -91,20 +91,66 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import BaseChart from '@/components/BaseChart.vue';
-import { emotionStats, ratingDistribution } from '@/mock/dashboard';
-import { getMovieById, movies } from '@/mock/movies';
-import { getReviewsByMovie, reviews } from '@/mock/reviews';
+import { queryMoviesApi, getMovieDetailApi, queryMovieReviewsApi } from '@/api/modules/movie';
+import type { MovieDetailVO, MovieListItemVO, ReviewListItemVO } from '@/api/types';
+import { fallbackMovie, movieEmotionLabel, movieGenres, movieYear, posterForMovie } from '@/utils/moviePresentation';
 
 const route = useRoute();
-const movie = computed(() => getMovieById(String(route.params.id ?? 1)));
-const movieReviews = computed(() => {
-  const list = getReviewsByMovie(movie.value.id);
-  return list.length ? list : reviews;
+const movieDetail = ref<MovieDetailVO | null>(null);
+const reviewRows = ref<ReviewListItemVO[]>([]);
+const relatedRows = ref<MovieListItemVO[]>([]);
+
+const movie = computed(() => {
+  const source = movieDetail.value ?? { ...fallbackMovie, directors: [], actors: [] };
+  return {
+    id: source.id,
+    title: source.title,
+    poster: posterForMovie(source.id),
+    emotionLabel: movieEmotionLabel(source),
+    originalTitle: source.tags?.join(' / ') || 'dou-review',
+    director: source.directors?.join(' / ') || '未知导演',
+    synopsis: source.summary || '暂无简介',
+    rating: source.score ?? 0,
+    heat: reviewRows.value.reduce((sum, item) => sum + item.likeCount + item.favoriteCount + item.commentCount, 0),
+    year: movieYear(source)
+  };
 });
-const relatedMovies = computed(() => movies.filter((item) => item.id !== movie.value.id).slice(0, 4));
+const movieReviews = computed(() => reviewRows.value.map((review) => ({
+  id: review.reviewId,
+  author: review.nickname || '匿名观众',
+  title: review.movieTitle || movie.value.title,
+  rating: review.rating,
+  spoiler: review.spoiler,
+  excerpt: review.content.slice(0, 80),
+  content: review.content,
+  likes: review.likeCount
+})));
+const relatedMovies = computed(() => relatedRows.value
+  .filter((item) => item.id !== movie.value.id)
+  .slice(0, 4)
+  .map((item) => ({
+    id: item.id,
+    title: item.title,
+    poster: posterForMovie(item.id),
+    emotionLabel: movieEmotionLabel(item),
+    rating: item.score ?? 0
+  })));
+const emotionStats = computed(() => {
+  const genres = movieDetail.value ? movieGenres(movieDetail.value) : ['剧情'];
+  return genres.map((name, index) => ({ name, value: Math.max(8, 30 - index * 5) }));
+});
+const ratingDistribution = computed(() => {
+  const buckets = [
+    { name: '10分', value: reviewRows.value.filter((item) => item.rating === 10).length },
+    { name: '8-9分', value: reviewRows.value.filter((item) => item.rating >= 8 && item.rating < 10).length },
+    { name: '6-7分', value: reviewRows.value.filter((item) => item.rating >= 6 && item.rating < 8).length },
+    { name: '6分以下', value: reviewRows.value.filter((item) => item.rating < 6).length }
+  ];
+  return buckets.map((item) => ({ ...item, value: item.value || 1 }));
+});
 
 const emotionOption = computed<Record<string, unknown>>(() => ({
   color: ['#7dd3fc'],
@@ -113,20 +159,35 @@ const emotionOption = computed<Record<string, unknown>>(() => ({
     axisName: { color: '#e0f2fe' },
     splitLine: { lineStyle: { color: 'rgba(255,255,255,0.18)' } },
     axisLine: { lineStyle: { color: 'rgba(255,255,255,0.16)' } },
-    indicator: emotionStats.map((item) => ({ name: item.name, max: 35 })),
+    indicator: emotionStats.value.map((item) => ({ name: item.name, max: 35 })),
     radius: '64%'
   },
-  series: [{ type: 'radar', areaStyle: { opacity: 0.24 }, data: [{ value: emotionStats.map((item) => item.value), name: movie.value.title }] }]
+  series: [{ type: 'radar', areaStyle: { opacity: 0.24 }, data: [{ value: emotionStats.value.map((item) => item.value), name: movie.value.title }] }]
 }));
 
 const ratingOption = computed<Record<string, unknown>>(() => ({
   color: ['#fde68a', '#f0abfc'],
   tooltip: { trigger: 'axis' },
   grid: { left: 36, right: 12, top: 24, bottom: 28 },
-  xAxis: { type: 'category', data: ratingDistribution.map((item) => item.name), axisLabel: { color: '#e0f2fe' } },
+  xAxis: { type: 'category', data: ratingDistribution.value.map((item) => item.name), axisLabel: { color: '#e0f2fe' } },
   yAxis: { type: 'value', axisLabel: { color: '#e0f2fe' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } } },
-  series: [{ type: 'bar', data: ratingDistribution.map((item) => item.value), barWidth: 28, borderRadius: 12 }]
+  series: [{ type: 'bar', data: ratingDistribution.value.map((item) => item.value), barWidth: 28, borderRadius: 12 }]
 }));
+
+const loadDetail = async () => {
+  const movieId = String(route.params.id ?? 1);
+  const [detailRes, reviewRes, relatedRes] = await Promise.all([
+    getMovieDetailApi(movieId),
+    queryMovieReviewsApi(movieId, { pageNo: 1, pageSize: 12 }),
+    queryMoviesApi({ pageNo: 1, pageSize: 8, sortBy: 'score' })
+  ]);
+  movieDetail.value = detailRes.data.code === 0 ? detailRes.data.data : null;
+  reviewRows.value = reviewRes.data.code === 0 && reviewRes.data.data ? reviewRes.data.data.records : [];
+  relatedRows.value = relatedRes.data.code === 0 && relatedRes.data.data ? relatedRes.data.data.records : [];
+};
+
+watch(() => route.params.id, loadDetail);
+onMounted(loadDetail);
 </script>
 
 <style scoped>

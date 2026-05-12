@@ -4,11 +4,11 @@ import { useAuthStore } from '@/stores/auth';
 const ADMIN_BASE_URL = 'http://127.0.0.1:5174';
 
 export function isAdminRole(roleCode?: string): boolean {
-  return roleCode === 'SUPER_ADMIN' || roleCode === 'ADMIN' || roleCode === 'CONTENT_AUDITOR';
+  return Boolean(roleCode && roleCode.startsWith('ADMIN_'));
 }
 
 export function adminHomeByRole(roleCode?: string): string {
-  return roleCode === 'CONTENT_AUDITOR' ? '/reports' : '/dashboard';
+  return roleCode === 'ADMIN_REVIEW' || roleCode === 'ADMIN_CONTENT' ? '/reports' : '/dashboard';
 }
 
 export function writeAdminHandoff(authData: AuthTokenVO): void {
@@ -27,11 +27,11 @@ export async function redirectByRole(authData: AuthTokenVO): Promise<void> {
   window.location.href = '/';
 }
 
-export function buildDemoAuth(roleCode: 'USER' | 'CONTENT_AUDITOR' | 'SUPER_ADMIN'): AuthTokenVO {
+export function buildDemoAuth(roleCode: 'USER' | 'ADMIN_CONTENT' | 'ADMIN_SUPER'): AuthTokenVO {
   const demoMap = {
     USER: { userId: 1, mobile: '13800000000', nickname: '梦境观众' },
-    CONTENT_AUDITOR: { userId: 2, mobile: '13800000001', nickname: '内容审核员' },
-    SUPER_ADMIN: { userId: 3, mobile: '13800000002', nickname: '超级管理员' }
+    ADMIN_CONTENT: { userId: 2, mobile: '13800000001', nickname: '内容管理员' },
+    ADMIN_SUPER: { userId: 3, mobile: '13800000002', nickname: '超级管理员' }
   };
   const user = demoMap[roleCode];
   return {

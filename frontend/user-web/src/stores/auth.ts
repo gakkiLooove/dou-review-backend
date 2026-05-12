@@ -50,11 +50,11 @@ export const useAuthStore = defineStore('auth', {
         })
       );
     },
-    setDemoSession(roleCode: 'USER' | 'CONTENT_AUDITOR' | 'SUPER_ADMIN' = 'USER') {
+    setDemoSession(roleCode: 'USER' | 'ADMIN_CONTENT' | 'ADMIN_SUPER' = 'USER') {
       const demoMap = {
         USER: { userId: 1, mobile: '13800000000', nickname: '梦境观众' },
-        CONTENT_AUDITOR: { userId: 2, mobile: '13800000001', nickname: '内容审核员' },
-        SUPER_ADMIN: { userId: 3, mobile: '13800000002', nickname: '超级管理员' }
+        ADMIN_CONTENT: { userId: 2, mobile: '13800000001', nickname: '内容管理员' },
+        ADMIN_SUPER: { userId: 3, mobile: '13800000002', nickname: '超级管理员' }
       };
       const user = demoMap[roleCode];
       this.setSession({

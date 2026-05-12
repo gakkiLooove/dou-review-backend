@@ -23,11 +23,11 @@
       </el-form>
 
       <div class="demo-row">
-        <button type="button" @click="demoLogin('CONTENT_AUDITOR')">
+        <button type="button" @click="demoLogin('ADMIN_CONTENT')">
           <span>审核员</span>
           <strong>异常梦境处理台</strong>
         </button>
-        <button type="button" @click="demoLogin('SUPER_ADMIN')">
+        <button type="button" @click="demoLogin('ADMIN_SUPER')">
           <span>超级管理员</span>
           <strong>梦境控制室</strong>
         </button>
@@ -44,7 +44,7 @@ import { useRouter } from 'vue-router';
 import { loginApi } from '@/api/modules/auth';
 import { useAuthStore } from '@/stores/auth';
 
-type AdminRole = 'CONTENT_AUDITOR' | 'SUPER_ADMIN';
+type AdminRole = 'ADMIN_CONTENT' | 'ADMIN_SUPER';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -59,7 +59,11 @@ const rules: FormRules<typeof form> = {
   password: [{ required: true, min: 8, message: '密码至少8位', trigger: 'blur' }]
 };
 
-const homeByRole = (roleCode: string) => roleCode === 'CONTENT_AUDITOR' ? '/reports' : '/dashboard';
+const homeByRole = (roleCode: string) => roleCode === 'ADMIN_CONTENT' || roleCode === 'ADMIN_REVIEW' ? '/reports' : '/dashboard';
+const demoAccountMap: Record<AdminRole, { mobile: string; password: string }> = {
+  ADMIN_CONTENT: { mobile: '13800000001', password: 'Demo123456' },
+  ADMIN_SUPER: { mobile: '13800000002', password: 'Demo123456' }
+};
 
 const submit = async () => {
   if (!formRef.value) return;
@@ -85,9 +89,19 @@ const submit = async () => {
 };
 
 const demoLogin = async (roleCode: AdminRole) => {
-  authStore.setDemoSession(roleCode);
-  ElMessage.success('已装载后台演示身份');
-  await router.push(homeByRole(roleCode));
+  loading.value = true;
+  try {
+    const res = await loginApi(demoAccountMap[roleCode]);
+    if (res.data.code !== 0 || !res.data.data) {
+      ElMessage.error(res.data.message || '演示账号登录失败，请确认后端和数据库已启动');
+      return;
+    }
+    authStore.setSessionFromAuth(res.data.data);
+    ElMessage.success('已登录后台演示身份');
+    await router.push(homeByRole(res.data.data.roleCode));
+  } finally {
+    loading.value = false;
+  }
 };
 </script>
 

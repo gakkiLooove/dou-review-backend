@@ -37,13 +37,13 @@
 
     <section class="archive-layout">
       <div class="archive-list">
-        <RouterLink v-for="movie in filteredMovies" :key="movie.id" :to="`/movies/${movie.id}`" class="archive-card">
-          <div class="archive-poster"><img :src="movie.poster" :alt="movie.title" /></div>
+        <RouterLink v-for="item in filteredMovies" :key="`${item.type}-${item.id}`" :to="item.href" class="archive-card">
+          <div class="archive-poster"><img :src="item.poster" :alt="item.title" /></div>
           <div>
-            <span class="emotion-chip">{{ movie.emotionLabel }} 档案</span>
-            <h2>{{ movie.title }}</h2>
-            <p>{{ movie.synopsis }}</p>
-            <strong>{{ movie.genre.join(' / ') }} · {{ movie.year }} · {{ movie.director }}</strong>
+            <span class="emotion-chip">{{ item.label }} 档案</span>
+            <h2>{{ item.title }}</h2>
+            <p>{{ item.summary }}</p>
+            <strong>{{ item.meta }}</strong>
           </div>
         </RouterLink>
         <div v-if="filteredMovies.length === 0" class="empty-dream dream-panel">
@@ -62,29 +62,78 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { emotionOptions, movies } from '@/mock/movies';
+import { queryMoviesApi } from '@/api/modules/movie';
+import { searchApi } from '@/api/modules/search';
+import type { MovieListItemVO, SearchResultVO } from '@/api/types';
+import { movieEmotionLabel, movieGenres, movieYear, posterForMovie } from '@/utils/moviePresentation';
+
+interface SearchCard {
+  id: number;
+  type: 'movie' | 'review';
+  href: string;
+  title: string;
+  poster: string;
+  label: string;
+  summary: string;
+  meta: string;
+}
 
 const keyword = ref('');
 const genre = ref('');
 const year = ref<number | ''>('');
 const ratingRange = ref<[number, number]>([7, 10]);
 const selectedEmotions = ref<string[]>([]);
+const movieRows = ref<MovieListItemVO[]>([]);
+const searchRows = ref<SearchResultVO[]>([]);
 
 const genres = ['科幻', '悬疑', '剧情', '动画', '爱情', '音乐', '家庭'];
-const years = [2026, 2025, 2024, 2017, 2016, 2014];
+const years = [2026, 2025, 2024, 2019, 2014, 2010, 2001];
 const hotKeywords = ['星际穿越', '反转', '亲情', '音乐', '高分'];
 const recommendedTags = ['科幻', '悬疑', '动画', '剧情'];
+const emotionOptions = [
+  { key: 'heal', label: '治愈', tone: '#3fbf8f' },
+  { key: 'burn', label: '热血', tone: '#f25f4c' },
+  { key: 'mystery', label: '悬疑', tone: '#6c63ff' },
+  { key: 'romance', label: '浪漫', tone: '#ed6ea0' },
+  { key: 'alone', label: '孤独', tone: '#64748b' },
+  { key: 'shock', label: '震撼', tone: '#f59e0b' }
+];
 
-const filteredMovies = computed(() => movies.filter((movie) => {
-  const hitKeyword = !keyword.value || `${movie.title}${movie.originalTitle}${movie.director}${movie.synopsis}`.includes(keyword.value);
-  const hitGenre = !genre.value || movie.genre.includes(genre.value);
-  const hitYear = !year.value || movie.year === year.value;
-  const hitRating = movie.rating >= ratingRange.value[0] && movie.rating <= ratingRange.value[1];
-  const hitEmotion = selectedEmotions.value.length === 0 || selectedEmotions.value.includes(movie.emotionLabel);
-  return hitKeyword && hitGenre && hitYear && hitRating && hitEmotion;
-}));
+const filteredMovies = computed<SearchCard[]>(() => {
+  if (keyword.value) {
+    return searchRows.value.map((item) => ({
+      id: item.refId,
+      type: item.type,
+      href: item.type === 'movie' ? `/movies/${item.refId}` : `/reviews/${item.refId}`,
+      title: item.title,
+      poster: posterForMovie(item.refId),
+      label: item.type === 'movie' ? '电影' : '影评',
+      summary: item.type === 'movie' ? '来自电影索引的搜索结果' : '来自影评正文的搜索结果',
+      meta: '搜索命中'
+    }));
+  }
+  return movieRows.value
+    .filter((movie) => {
+      const genres = movieGenres(movie);
+      const hitGenre = !genre.value || genres.includes(genre.value);
+      const hitYear = !year.value || Number(movieYear(movie)) === year.value;
+      const hitRating = movie.score >= ratingRange.value[0] && movie.score <= ratingRange.value[1];
+      const hitEmotion = selectedEmotions.value.length === 0 || selectedEmotions.value.includes(movieEmotionLabel(movie));
+      return hitGenre && hitYear && hitRating && hitEmotion;
+    })
+    .map((movie) => ({
+      id: movie.id,
+      type: 'movie' as const,
+      href: `/movies/${movie.id}`,
+      title: movie.title,
+      poster: posterForMovie(movie.id),
+      label: movieEmotionLabel(movie),
+      summary: movie.summary || '暂无简介',
+      meta: `${movieGenres(movie).join(' / ')} · ${movieYear(movie)} · ★ ${movie.score ?? 0}`
+    }));
+});
 
 const toggleEmotion = (label: string) => {
   const index = selectedEmotions.value.indexOf(label);
@@ -94,6 +143,24 @@ const toggleEmotion = (label: string) => {
   }
   selectedEmotions.value.push(label);
 };
+
+const loadMovies = async () => {
+  const res = await queryMoviesApi({ pageNo: 1, pageSize: 30, categoryName: genre.value });
+  movieRows.value = res.data.code === 0 && res.data.data ? res.data.data.records : [];
+};
+
+const doSearch = async () => {
+  if (!keyword.value) {
+    searchRows.value = [];
+    return;
+  }
+  const res = await searchApi({ keyword: keyword.value, pageSize: 20 });
+  searchRows.value = res.data.code === 0 && res.data.data ? res.data.data : [];
+};
+
+watch([genre], loadMovies);
+watch(keyword, doSearch);
+onMounted(loadMovies);
 </script>
 
 <style scoped>

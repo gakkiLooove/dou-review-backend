@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth';
-import type { AuthTokenVO, Result } from '@/api/modules/auth';
+import type { AuthTokenVO } from '@/api/modules/auth';
+import type { Result } from '@/api/types';
 
 const http = axios.create({
   baseURL: '/api/v1',
