@@ -1,6 +1,7 @@
 package com.doureview.modules.recommendation.controller;
 
 import com.doureview.common.api.Result;
+import com.doureview.common.util.SecurityUtil;
 import com.doureview.modules.recommendation.service.RecommendationService;
 import com.doureview.modules.recommendation.vo.RecommendationVO;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,6 @@ public class RecommendationController {
 
     @GetMapping
     public Result<List<RecommendationVO>> queryRecommendations() {
-        return Result.success(recommendationService.queryRecommendations(1L));
+        return Result.success(recommendationService.queryRecommendations(SecurityUtil.currentUserId()));
     }
 }

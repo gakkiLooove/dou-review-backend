@@ -1,26 +1,17 @@
 package com.doureview.modules.content.vo;
 
-public class MovieListItemVO {
+import java.time.LocalDate;
+import java.util.List;
 
-    private Long id;
-    private String title;
-    private Double score;
-
-    public MovieListItemVO(Long id, String title, Double score) {
-        this.id = id;
-        this.title = title;
-        this.score = score;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public Double getScore() {
-        return score;
-    }
+public record MovieListItemVO(
+        Long id,
+        String title,
+        String summary,
+        LocalDate releaseDate,
+        Integer durationMinutes,
+        Double score,
+        Integer status,
+        List<String> categories,
+        List<String> tags
+) {
 }

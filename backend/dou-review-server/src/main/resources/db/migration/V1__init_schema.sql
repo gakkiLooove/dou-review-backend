@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS movie (
 
 CREATE TABLE IF NOT EXISTS movie_category (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
-  category_name VARCHAR(64) NOT NULL,
+  category_name VARCHAR(64) NOT NULL UNIQUE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   created_by BIGINT DEFAULT 0,
@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS movie_category_rel (
 
 CREATE TABLE IF NOT EXISTS movie_tag (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
-  tag_name VARCHAR(64) NOT NULL,
+  tag_name VARCHAR(64) NOT NULL UNIQUE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   created_by BIGINT DEFAULT 0,
@@ -153,7 +153,8 @@ CREATE TABLE IF NOT EXISTS person (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   created_by BIGINT DEFAULT 0,
   updated_by BIGINT DEFAULT 0,
-  is_deleted TINYINT NOT NULL DEFAULT 0
+  is_deleted TINYINT NOT NULL DEFAULT 0,
+  UNIQUE KEY uk_person_role (person_name, role_type)
 );
 
 CREATE TABLE IF NOT EXISTS movie_person_rel (
@@ -451,4 +452,62 @@ INSERT IGNORE INTO sys_permission (permission_code, permission_name, permission_
 ('admin:permissions:role:update', '更新角色权限', 'API'),
 ('admin:permissions:scope:update', '更新数据范围', 'API'),
 ('admin:dashboard:metrics:view', '查看仪表盘', 'API'),
-('admin:user:list', '查看用户列表', 'API');
+('admin:user:list', '查看用户列表', 'API'),
+('admin:movie:list', '查看电影列表', 'API'),
+('admin:movie:write', '维护电影内容', 'API'),
+('admin:review:moderate', '审核影评', 'API'),
+('admin:report:decision', '处理举报', 'API'),
+('admin:log:list', '查看审计日志', 'API');
+
+INSERT IGNORE INTO movie (id, title, summary, release_date, duration_minutes, score, status) VALUES
+(1, '星际穿越', '一组探险家穿越虫洞寻找人类新家园，在亲情、时间与生存之间做出选择。', '2014-11-07', 169, 9.3, 1),
+(2, '盗梦空间', '盗梦团队进入多层梦境执行植入任务，现实与梦境边界不断被重构。', '2010-09-01', 148, 9.2, 1),
+(3, '千与千寻', '少女误入神灵世界，在寻找自我与拯救父母的旅程中逐渐成长。', '2001-07-20', 125, 9.4, 1),
+(4, '流浪地球', '太阳即将毁灭，人类推动地球踏上漫长的宇宙迁徙之旅。', '2019-02-05', 125, 8.0, 1);
+
+INSERT IGNORE INTO movie_category (id, category_name) VALUES
+(1, '科幻'),
+(2, '剧情'),
+(3, '动画'),
+(4, '冒险');
+
+INSERT IGNORE INTO movie_tag (id, tag_name) VALUES
+(1, '高分经典'),
+(2, '视觉奇观'),
+(3, '亲情'),
+(4, '成长');
+
+INSERT IGNORE INTO person (id, person_name, role_type) VALUES
+(1, '克里斯托弗·诺兰', 'DIRECTOR'),
+(2, '宫崎骏', 'DIRECTOR'),
+(3, '郭帆', 'DIRECTOR'),
+(4, '马修·麦康纳', 'ACTOR'),
+(5, '莱昂纳多·迪卡普里奥', 'ACTOR'),
+(6, '柊瑠美', 'ACTOR'),
+(7, '吴京', 'ACTOR');
+
+INSERT IGNORE INTO movie_category_rel (movie_id, category_id) VALUES
+(1, 1), (1, 2), (1, 4),
+(2, 1), (2, 2),
+(3, 3), (3, 4),
+(4, 1), (4, 4);
+
+INSERT IGNORE INTO movie_tag_rel (movie_id, tag_id) VALUES
+(1, 1), (1, 2), (1, 3),
+(2, 1), (2, 2),
+(3, 1), (3, 4),
+(4, 2), (4, 3);
+
+INSERT IGNORE INTO movie_person_rel (movie_id, person_id, relation_type) VALUES
+(1, 1, 'DIRECTOR'), (1, 4, 'ACTOR'),
+(2, 1, 'DIRECTOR'), (2, 5, 'ACTOR'),
+(3, 2, 'DIRECTOR'), (3, 6, 'ACTOR'),
+(4, 3, 'DIRECTOR'), (4, 7, 'ACTOR');
+
+INSERT IGNORE INTO sensitive_word (word, severity) VALUES
+('恶意刷分', 2),
+('人身攻击', 3),
+('剧透辱骂', 2);
+
+INSERT IGNORE INTO sys_operation_log (user_id, operation_type, request_uri, request_method, response_code, trace_id) VALUES
+(0, 'SYSTEM_INIT', '/system/bootstrap', 'SYSTEM', 0, 'bootstrap');

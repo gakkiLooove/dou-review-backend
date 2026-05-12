@@ -31,8 +31,8 @@ public class DemoAccountInitializer implements ApplicationRunner {
         try {
             List<DemoAccount> accounts = List.of(
                     new DemoAccount("13800000000", "dream_user", "USER"),
-                    new DemoAccount("13800000001", "content_auditor", "CONTENT_AUDITOR"),
-                    new DemoAccount("13800000002", "super_admin", "SUPER_ADMIN")
+                    new DemoAccount("13800000001", "content_admin", "ADMIN_CONTENT"),
+                    new DemoAccount("13800000002", "super_admin", "ADMIN_SUPER")
             );
             for (DemoAccount account : accounts) {
                 createIfAbsent(account);

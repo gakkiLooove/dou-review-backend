@@ -4,6 +4,7 @@ import com.doureview.modules.auth.dto.LoginDTO;
 import com.doureview.modules.auth.dto.RefreshTokenDTO;
 import com.doureview.modules.auth.dto.RegisterDTO;
 import com.doureview.modules.auth.vo.AuthTokenVO;
+import com.doureview.modules.auth.vo.UserInfoVO;
 
 public interface AuthService {
 
@@ -14,4 +15,6 @@ public interface AuthService {
     AuthTokenVO refresh(RefreshTokenDTO dto);
 
     void logout(RefreshTokenDTO dto);
+
+    UserInfoVO currentUser();
 }

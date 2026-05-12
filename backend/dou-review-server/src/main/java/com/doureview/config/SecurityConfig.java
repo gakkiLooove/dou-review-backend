@@ -5,7 +5,6 @@ import com.doureview.security.handler.JwtAuthenticationEntryPoint;
 import com.doureview.security.jwt.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -23,14 +22,16 @@ public class SecurityConfig {
                                                    JwtAuthenticationEntryPoint authenticationEntryPoint,
                                                    JwtAccessDeniedHandler accessDeniedHandler) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
-                .httpBasic(Customizer.withDefaults())
+                .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(config -> config
                         .requestMatchers("/api/v1/user/auth/login").permitAll()
                         .requestMatchers("/api/v1/user/auth/register").permitAll()
                         .requestMatchers("/api/v1/user/auth/refresh").permitAll()
+                        .requestMatchers("/api/v1/user/movies/**").permitAll()
+                        .requestMatchers("/api/v1/user/search").permitAll()
                         .requestMatchers("/api/v1/admin/**")
-                        .hasAnyAuthority("SUPER_ADMIN", "ADMIN", "CONTENT_AUDITOR")
+                        .hasAnyAuthority("ADMIN_SUPER", "ADMIN_CONTENT", "ADMIN_REVIEW", "ADMIN_USER", "ADMIN_AUDIT")
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(config -> config

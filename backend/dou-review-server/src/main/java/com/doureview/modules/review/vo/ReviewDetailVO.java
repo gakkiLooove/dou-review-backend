@@ -1,32 +1,20 @@
 package com.doureview.modules.review.vo;
 
-public class ReviewDetailVO {
+import java.time.LocalDateTime;
 
-    private Long reviewId;
-    private Long movieId;
-    private Integer rating;
-    private String content;
-
-    public ReviewDetailVO(Long reviewId, Long movieId, Integer rating, String content) {
-        this.reviewId = reviewId;
-        this.movieId = movieId;
-        this.rating = rating;
-        this.content = content;
-    }
-
-    public Long getReviewId() {
-        return reviewId;
-    }
-
-    public Long getMovieId() {
-        return movieId;
-    }
-
-    public Integer getRating() {
-        return rating;
-    }
-
-    public String getContent() {
-        return content;
-    }
+public record ReviewDetailVO(
+        Long reviewId,
+        Long movieId,
+        String movieTitle,
+        Long userId,
+        String nickname,
+        Integer rating,
+        Boolean spoiler,
+        Integer status,
+        String content,
+        Long likeCount,
+        Long favoriteCount,
+        Long commentCount,
+        LocalDateTime createdAt
+) {
 }

@@ -1,26 +1,15 @@
 package com.doureview.modules.notification.vo;
 
-public class NotificationVO {
+import java.time.LocalDateTime;
 
-    private Long id;
-    private String type;
-    private String content;
-
-    public NotificationVO(Long id, String type, String content) {
-        this.id = id;
-        this.type = type;
-        this.content = content;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public String getContent() {
-        return content;
-    }
+public record NotificationVO(
+        Long id,
+        String type,
+        String title,
+        String content,
+        String bizType,
+        Long bizId,
+        Boolean read,
+        LocalDateTime createdAt
+) {
 }

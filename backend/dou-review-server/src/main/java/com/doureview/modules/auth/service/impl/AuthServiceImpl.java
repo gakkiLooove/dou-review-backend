@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
 import com.doureview.common.util.HashUtil;
+import com.doureview.common.util.SecurityUtil;
 import com.doureview.modules.auth.dto.LoginDTO;
 import com.doureview.modules.auth.dto.RefreshTokenDTO;
 import com.doureview.modules.auth.dto.RegisterDTO;
@@ -117,6 +118,16 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
+    @Override
+    public UserInfoVO currentUser() {
+        Long userId = SecurityUtil.currentUserId();
+        SysUser user = sysUserMapper.selectById(userId);
+        if (user == null || !Objects.equals(user.getStatus(), USER_STATUS_ACTIVE)) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "User is unavailable");
+        }
+        return toUserInfo(user);
+    }
+
     private AuthTokenVO buildAndPersistTokenResponse(SysUser user) {
         String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getRoleCode());
         String refreshToken = jwtTokenProvider.createRefreshToken(user.getId(), user.getRoleCode());
@@ -129,11 +140,7 @@ public class AuthServiceImpl implements AuthService {
         record.setExpiresAt(LocalDateTime.now().plusSeconds(jwtTokenProvider.getRefreshExpireSeconds()));
         authRefreshTokenMapper.insert(record);
 
-        UserInfoVO userInfo = new UserInfoVO();
-        userInfo.setUserId(user.getId());
-        userInfo.setMobile(user.getMobile());
-        userInfo.setNickname(user.getNickname());
-        userInfo.setRoleCode(user.getRoleCode());
+        UserInfoVO userInfo = toUserInfo(user);
 
         AuthTokenVO vo = new AuthTokenVO();
         vo.setAccessToken(accessToken);
@@ -143,6 +150,15 @@ public class AuthServiceImpl implements AuthService {
         vo.setRoleCode(user.getRoleCode());
         vo.setUserInfo(userInfo);
         return vo;
+    }
+
+    private UserInfoVO toUserInfo(SysUser user) {
+        UserInfoVO userInfo = new UserInfoVO();
+        userInfo.setUserId(user.getId());
+        userInfo.setMobile(user.getMobile());
+        userInfo.setNickname(user.getNickname());
+        userInfo.setRoleCode(user.getRoleCode());
+        return userInfo;
     }
 
     private Claims parseRefreshClaims(String refreshToken) {

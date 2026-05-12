@@ -27,10 +27,11 @@
 
 ## 4. Core Data Flow
 1. User behavior written to MySQL.
-2. Domain events published to RabbitMQ.
-3. Consumers update ES index, counters, notification tasks.
-4. Redis caches hot aggregates and read models.
-5. Recommendation pipeline combines offline candidate + online re-ranking.
+2. Current backend milestone updates counters and notifications transactionally inside the monolith.
+3. Next middleware milestone will publish domain events to RabbitMQ.
+4. Consumers will update ES index and notification/read models.
+5. Redis will cache hot aggregates and recommendation read models.
+6. Recommendation pipeline starts with rule-based high-score candidates and can later add online re-ranking.
 
 ## 5. API Contract
 - Prefix: `/api/v1`

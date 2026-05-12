@@ -1,55 +1,39 @@
 package com.doureview.modules.review.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
 
+import java.time.LocalDateTime;
+
+@Data
 @TableName("review")
 public class Review {
 
-    @TableId
+    @TableId(type = IdType.AUTO)
     private Long id;
+
+    @TableField("user_id")
     private Long userId;
+
+    @TableField("movie_id")
     private Long movieId;
+
     private Integer rating;
+
+    @TableField("spoiler_flag")
+    private Integer spoilerFlag;
+
     private Integer status;
 
-    public Long getId() {
-        return id;
-    }
+    @TableField("created_at")
+    private LocalDateTime createdAt;
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    @TableField("updated_at")
+    private LocalDateTime updatedAt;
 
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    public Long getMovieId() {
-        return movieId;
-    }
-
-    public void setMovieId(Long movieId) {
-        this.movieId = movieId;
-    }
-
-    public Integer getRating() {
-        return rating;
-    }
-
-    public void setRating(Integer rating) {
-        this.rating = rating;
-    }
-
-    public Integer getStatus() {
-        return status;
-    }
-
-    public void setStatus(Integer status) {
-        this.status = status;
-    }
+    @TableField("is_deleted")
+    private Integer isDeleted;
 }

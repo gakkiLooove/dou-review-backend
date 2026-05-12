@@ -1,8 +1,11 @@
 package com.doureview.modules.notification.controller;
 
 import com.doureview.common.api.Result;
+import com.doureview.modules.notification.service.NotificationService;
 import com.doureview.modules.notification.vo.NotificationVO;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -12,11 +15,25 @@ import java.util.List;
 @RequestMapping("/api/v1/user/notifications")
 public class NotificationController {
 
+    private final NotificationService notificationService;
+
+    public NotificationController(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
+
     @GetMapping
     public Result<List<NotificationVO>> queryNotifications() {
-        return Result.success(List.of(
-                new NotificationVO(1L, "interaction", "Your review got a new like"),
-                new NotificationVO(2L, "system", "Welcome to dou-review")
-        ));
+        return Result.success(notificationService.queryMyNotifications());
+    }
+
+    @GetMapping("/unread-count")
+    public Result<Long> queryUnreadCount() {
+        return Result.success(notificationService.queryUnreadCount());
+    }
+
+    @PutMapping("/{notificationId}/read")
+    public Result<Void> markRead(@PathVariable Long notificationId) {
+        notificationService.markRead(notificationId);
+        return Result.success(null);
     }
 }

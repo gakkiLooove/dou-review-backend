@@ -6,7 +6,9 @@ import com.doureview.modules.auth.dto.RefreshTokenDTO;
 import com.doureview.modules.auth.dto.RegisterDTO;
 import com.doureview.modules.auth.service.AuthService;
 import com.doureview.modules.auth.vo.AuthTokenVO;
+import com.doureview.modules.auth.vo.UserInfoVO;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,5 +43,10 @@ public class UserAuthController {
     public Result<Void> logout(@Valid @RequestBody RefreshTokenDTO dto) {
         authService.logout(dto);
         return Result.success(null);
+    }
+
+    @GetMapping("/me")
+    public Result<UserInfoVO> currentUser() {
+        return Result.success(authService.currentUser());
     }
 }

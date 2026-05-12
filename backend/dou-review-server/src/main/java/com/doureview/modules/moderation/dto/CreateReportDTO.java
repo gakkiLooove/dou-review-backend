@@ -14,6 +14,8 @@ public class CreateReportDTO {
     @NotBlank
     private String reason;
 
+    private String evidence;
+
     public String getTargetType() {
         return targetType;
     }
@@ -36,5 +38,13 @@ public class CreateReportDTO {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    public String getEvidence() {
+        return evidence;
+    }
+
+    public void setEvidence(String evidence) {
+        this.evidence = evidence;
     }
 }

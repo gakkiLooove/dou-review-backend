@@ -25,6 +25,10 @@
 - `person`
 - `movie_person_rel`
 
+Notes:
+- `movie.status`: `1` published, `0` offline.
+- `movie_category.category_name`, `movie_tag.tag_name`, and `(person_name, role_type)` are unique to support idempotent metadata maintenance.
+
 ### 2.3 Review and Interaction
 - `review`
 - `review_content`
@@ -34,11 +38,20 @@
 - `review_favorite`
 - `user_follow`
 
+Notes:
+- `review.status`: `0` pending, `1` approved, `2` rejected.
+- `review_content` stores the body separately for versioning and search.
+- `review_like`, `review_favorite`, and `user_follow` use unique constraints for idempotency.
+
 ### 2.4 Moderation and Risk Control
 - `content_report`
 - `moderation_task`
 - `sensitive_word`
 - `user_penalty`
+
+Notes:
+- `content_report.status`: `0` pending, `1` accepted, `2` rejected.
+- Accepted review reports create penalty records and reject the target review.
 
 ### 2.5 Search and Recommendation
 - `search_history`
