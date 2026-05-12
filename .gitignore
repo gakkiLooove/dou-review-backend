@@ -1,0 +1,19 @@
+# OS
+.DS_Store
+
+# Node
+node_modules/
+dist/
+*.log
+
+# Java
+**/target/
+**/.idea/
+**/*.iml
+
+# Env
+.env
+.env.*
+
+# Runtime
+logs/

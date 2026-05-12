@@ -1,0 +1,405 @@
+<template>
+  <div class="screen-room page-shell">
+    <section class="projection-room dream-panel">
+      <div class="beam" />
+      <div class="screen-card">
+        <img :src="movie.poster" :alt="movie.title" />
+        <span>SCREEN {{ movie.id }}</span>
+      </div>
+      <div class="clapboard">
+        <span class="emotion-chip">{{ movie.emotionLabel }} 放映间</span>
+        <h1>{{ movie.title }}</h1>
+        <p class="original">{{ movie.originalTitle }} · {{ movie.director }}</p>
+        <p>{{ movie.synopsis }}</p>
+        <div class="ticket-row">
+          <div class="ticket mini-ticket"><strong>{{ movie.rating }}</strong><span>梦境评分</span></div>
+          <div class="ticket mini-ticket"><strong>{{ movie.heat.toLocaleString() }}</strong><span>萤火热度</span></div>
+          <div class="ticket mini-ticket"><strong>{{ movie.year }}</strong><span>胶片年份</span></div>
+        </div>
+        <div class="actions">
+          <button class="primary-dream" @click="$router.push('/reviews/new')">写下梦票</button>
+          <button class="ghost-dream">寄存片段</button>
+          <button class="ghost-dream">点亮银幕</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="orbit-grid">
+      <div class="dream-panel orbit-panel">
+        <div class="section-title compact">
+          <div>
+            <h2>情绪星盘</h2>
+            <p>影评里的情绪像星座一样聚合</p>
+          </div>
+        </div>
+        <div class="chart-shell">
+          <BaseChart :option="emotionOption" />
+        </div>
+      </div>
+      <div class="dream-panel orbit-panel ripple-card">
+        <div class="section-title compact">
+          <div>
+            <h2>梦境波纹</h2>
+            <p>评分不是数字，是离场后的回声</p>
+          </div>
+        </div>
+        <BaseChart :option="ratingOption" />
+      </div>
+    </section>
+
+    <section class="comment-wall">
+      <div class="section-title">
+        <div>
+          <h2>观众留言墙</h2>
+          <p>便签、剧透封条和长评碎片</p>
+        </div>
+      </div>
+      <div class="wall-grid">
+        <article v-for="(review, index) in movieReviews" :key="review.id" class="wall-note" :class="{ spoiler: review.spoiler }">
+          <div class="tape">{{ review.spoiler ? '剧透封条' : '离场便签' }}</div>
+          <strong>{{ review.author }}</strong>
+          <h3>{{ review.title }}</h3>
+          <p>{{ review.spoiler ? review.excerpt : review.content }}</p>
+          <footer>
+            <span>★ {{ review.rating }}</span>
+            <span>{{ review.likes }} 共鸣</span>
+          </footer>
+          <i>{{ index + 1 }}</i>
+        </article>
+      </div>
+    </section>
+
+    <section class="next-dream dream-panel">
+      <div class="section-title compact">
+        <div>
+          <h2>下一场梦境</h2>
+          <p>胶片轨道会把你带向相邻情绪</p>
+        </div>
+      </div>
+      <div class="film-track">
+        <RouterLink v-for="item in relatedMovies" :key="item.id" :to="`/movies/${item.id}`" class="film-cell">
+          <img :src="item.poster" :alt="item.title" />
+          <div>
+            <span>{{ item.emotionLabel }}</span>
+            <strong>{{ item.title }}</strong>
+            <em>★ {{ item.rating }}</em>
+          </div>
+        </RouterLink>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import BaseChart from '@/components/BaseChart.vue';
+import { emotionStats, ratingDistribution } from '@/mock/dashboard';
+import { getMovieById, movies } from '@/mock/movies';
+import { getReviewsByMovie, reviews } from '@/mock/reviews';
+
+const route = useRoute();
+const movie = computed(() => getMovieById(String(route.params.id ?? 1)));
+const movieReviews = computed(() => {
+  const list = getReviewsByMovie(movie.value.id);
+  return list.length ? list : reviews;
+});
+const relatedMovies = computed(() => movies.filter((item) => item.id !== movie.value.id).slice(0, 4));
+
+const emotionOption = computed<Record<string, unknown>>(() => ({
+  color: ['#7dd3fc'],
+  radar: {
+    splitArea: { areaStyle: { color: ['rgba(125,211,252,0.06)', 'rgba(240,171,252,0.04)'] } },
+    axisName: { color: '#e0f2fe' },
+    splitLine: { lineStyle: { color: 'rgba(255,255,255,0.18)' } },
+    axisLine: { lineStyle: { color: 'rgba(255,255,255,0.16)' } },
+    indicator: emotionStats.map((item) => ({ name: item.name, max: 35 })),
+    radius: '64%'
+  },
+  series: [{ type: 'radar', areaStyle: { opacity: 0.24 }, data: [{ value: emotionStats.map((item) => item.value), name: movie.value.title }] }]
+}));
+
+const ratingOption = computed<Record<string, unknown>>(() => ({
+  color: ['#fde68a', '#f0abfc'],
+  tooltip: { trigger: 'axis' },
+  grid: { left: 36, right: 12, top: 24, bottom: 28 },
+  xAxis: { type: 'category', data: ratingDistribution.map((item) => item.name), axisLabel: { color: '#e0f2fe' } },
+  yAxis: { type: 'value', axisLabel: { color: '#e0f2fe' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } } },
+  series: [{ type: 'bar', data: ratingDistribution.map((item) => item.value), barWidth: 28, borderRadius: 12 }]
+}));
+</script>
+
+<style scoped>
+.screen-room {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.projection-room {
+  display: grid;
+  grid-template-columns: minmax(240px, 360px) 1fr;
+  gap: 42px;
+  min-height: 560px;
+  padding: clamp(24px, 4vw, 48px);
+}
+
+.beam {
+  position: absolute;
+  inset: 0;
+  background:
+    conic-gradient(from 245deg at 72% 0%, transparent 0deg, rgba(255,255,255,0.18) 20deg, transparent 42deg),
+    radial-gradient(circle at 18% 18%, rgba(125,211,252,0.16), transparent 32%);
+}
+
+.screen-card {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  border: 14px solid rgba(255,255,255,0.12);
+  border-bottom-width: 36px;
+  border-radius: 26px;
+  background: #020617;
+  box-shadow: 0 30px 90px rgba(0,0,0,0.48), 0 0 42px rgba(125,211,252,0.22);
+}
+
+.screen-card img {
+  display: block;
+  width: 100%;
+  height: 460px;
+  object-fit: cover;
+}
+
+.screen-card span {
+  position: absolute;
+  right: 14px;
+  bottom: -28px;
+  color: rgba(255,255,255,0.62);
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.clapboard {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+}
+
+.clapboard h1 {
+  margin: 18px 0 8px;
+  font-size: clamp(46px, 7vw, 90px);
+  line-height: 0.95;
+}
+
+.clapboard p {
+  max-width: 680px;
+  color: rgba(248,251,255,0.74);
+  line-height: 1.9;
+}
+
+.original {
+  color: #fef3c7 !important;
+}
+
+.ticket-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.mini-ticket {
+  padding: 15px;
+}
+
+.mini-ticket strong {
+  display: block;
+  font-size: 26px;
+}
+
+.mini-ticket span {
+  color: rgba(49,37,19,0.68);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.primary-dream,
+.ghost-dream {
+  border: 0;
+  border-radius: 999px;
+  padding: 13px 18px;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.primary-dream {
+  color: #090814;
+  background: linear-gradient(135deg, #7dd3fc, #fff);
+}
+
+.ghost-dream {
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.08);
+}
+
+.orbit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.orbit-panel {
+  padding: 24px;
+}
+
+.compact {
+  margin-top: 0;
+}
+
+.chart-shell {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(125,211,252,0.14), transparent 62%);
+}
+
+.wall-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.wall-note {
+  position: relative;
+  min-height: 300px;
+  border-radius: 20px;
+  padding: 34px 24px 22px;
+  color: var(--paper-ink);
+  background:
+    linear-gradient(90deg, rgba(49,37,19,0.08) 1px, transparent 1px),
+    linear-gradient(#fff8df, #fff1bd);
+  background-size: 24px 24px, auto;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.28);
+}
+
+.wall-note.spoiler {
+  background:
+    repeating-linear-gradient(-45deg, rgba(127,29,29,0.1) 0 10px, transparent 10px 20px),
+    linear-gradient(#ffe4d6, #fff4c1);
+}
+
+.tape {
+  position: absolute;
+  top: -12px;
+  left: 22px;
+  border-radius: 4px;
+  padding: 6px 12px;
+  color: #090814;
+  background: rgba(125,211,252,0.86);
+  font-weight: 900;
+  transform: rotate(-2deg);
+}
+
+.wall-note h3 {
+  margin: 12px 0;
+  font-size: 22px;
+}
+
+.wall-note p {
+  line-height: 1.8;
+}
+
+.wall-note footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #854d0e;
+  font-weight: 900;
+}
+
+.wall-note i {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  color: rgba(49,37,19,0.16);
+  font-size: 54px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.next-dream {
+  padding: 24px;
+}
+
+.film-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.film-cell {
+  position: relative;
+  overflow: hidden;
+  border: 1px dashed rgba(255,255,255,0.28);
+  border-radius: 18px;
+  padding: 10px;
+  background: rgba(255,255,255,0.06);
+}
+
+.film-cell::before,
+.film-cell::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,0.4) 0 8px, transparent 8px 16px);
+}
+
+.film-cell::before { top: 5px; }
+.film-cell::after { bottom: 5px; }
+
+.film-cell img {
+  width: 100%;
+  height: 180px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.film-cell div {
+  padding: 12px 4px 8px;
+}
+
+.film-cell span,
+.film-cell em {
+  color: #fef3c7;
+  font-style: normal;
+}
+
+.film-cell strong {
+  display: block;
+  margin: 8px 0;
+}
+
+@media (max-width: 980px) {
+  .projection-room,
+  .orbit-grid,
+  .wall-grid,
+  .film-track {
+    grid-template-columns: 1fr;
+  }
+
+  .screen-card img {
+    height: 360px;
+  }
+}
+
+@media (max-width: 620px) {
+  .ticket-row {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

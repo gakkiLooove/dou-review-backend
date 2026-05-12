@@ -1,0 +1,352 @@
+<template>
+  <div class="dream-editor page-shell">
+    <section class="workbench dream-panel">
+      <div class="bench-title">
+        <span class="kicker">DREAM MAKER DESK</span>
+        <h1>造梦台</h1>
+        <p>把一场电影拆成光、心跳、剧透封条和一张能被别人收藏的梦票。</p>
+      </div>
+      <button class="primary-dream" @click="submitReview">投递到放映室</button>
+    </section>
+
+    <section class="editor-grid">
+      <el-form class="manuscript" label-position="top">
+        <div class="paper-holes" />
+        <el-form-item label="选择今晚的银幕">
+          <el-select v-model="form.movieId" filterable>
+            <el-option v-for="movie in movies" :key="movie.id" :label="movie.title" :value="movie.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="梦票标题">
+          <el-input v-model="form.title" maxlength="36" show-word-limit placeholder="给这场梦境起一个名字" />
+        </el-form-item>
+        <el-form-item label="心跳评分">
+          <el-rate v-model="form.rating" :max="10" show-score />
+        </el-form-item>
+        <el-form-item label="情绪颜料盘">
+          <div class="paint-box">
+            <button
+              v-for="emotion in emotionOptions"
+              :key="emotion.key"
+              type="button"
+              :class="{ active: form.emotions.includes(emotion.label) }"
+              :style="{ '--paint': emotion.tone }"
+              @click="toggleEmotion(emotion.label)"
+            >
+              {{ emotion.label }}
+            </button>
+          </div>
+        </el-form-item>
+        <el-form-item label="梦境正文">
+          <el-input
+            v-model="form.content"
+            type="textarea"
+            :rows="12"
+            maxlength="1800"
+            show-word-limit
+            placeholder="从一个最像梦的镜头写起：颜色、声音、人物沉默、你离场后的感觉。"
+          />
+        </el-form-item>
+        <div class="switch-row">
+          <el-switch v-model="form.spoiler" active-text="贴上剧透封条" inactive-text="开放放映" />
+          <el-radio-group v-model="form.visibility">
+            <el-radio-button label="公开" />
+            <el-radio-button label="仅关注者" />
+            <el-radio-button label="草稿" />
+          </el-radio-group>
+        </div>
+      </el-form>
+
+      <aside class="preview-stack">
+        <div class="ticket preview-ticket">
+          <span class="stub">SCREENING PREVIEW</span>
+          <div class="preview-cover">
+            <img :src="selectedMovie.poster" :alt="selectedMovie.title" />
+            <div>
+              <small>{{ selectedMovie.emotionLabel }} / {{ selectedMovie.year }}</small>
+              <h3>{{ selectedMovie.title }}</h3>
+              <strong>★ {{ form.rating || selectedMovie.rating }}</strong>
+            </div>
+          </div>
+          <h2>{{ form.title || '未命名梦票' }}</h2>
+          <div v-if="form.spoiler" class="spoiler-strip">SPOILER SEALED</div>
+          <p>{{ form.content || '放映预览会在这里生成。它应该像一张带着折痕的票，而不是普通表单预览。' }}</p>
+        </div>
+
+        <div class="dream-panel check-card">
+          <h3>放映前检查</h3>
+          <div v-for="item in checks" :key="item.label" class="check-row">
+            <span :class="{ pass: item.pass }">{{ item.pass ? '亮灯' : '待亮' }}</span>
+            <p>{{ item.label }}</p>
+          </div>
+          <div class="inspiration">
+            <strong>灵感提示</strong>
+            <p>{{ inspiration }}</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive } from 'vue';
+import { ElMessage } from 'element-plus';
+import { emotionOptions, getMovieById, movies } from '@/mock/movies';
+
+const form = reactive({
+  movieId: 1,
+  title: '时间不是敌人，遗忘才是',
+  rating: 9,
+  emotions: ['震撼'],
+  content: '它把宏大的宇宙尺度拍成一个关于牵挂的故事。真正让人记住的不是黑洞有多壮观，而是角色在时间面前仍然想把一句话送回家。',
+  spoiler: false,
+  visibility: '公开'
+});
+
+const selectedMovie = computed(() => getMovieById(form.movieId));
+const checks = computed(() => [
+  { label: '标题像一张能被捡起的票', pass: form.title.length >= 8 },
+  { label: '正文足够让人听见你的离场回声', pass: form.content.length >= 80 },
+  { label: '至少混入一种情绪颜料', pass: form.emotions.length > 0 },
+  { label: '剧透封条状态已确认', pass: true }
+]);
+const inspiration = computed(() => {
+  const emotion = form.emotions[0] || selectedMovie.value.emotionLabel;
+  return `试着从“${emotion}”出发，写一个具体镜头，再写它为什么让你在离场后还记得。`;
+});
+
+const toggleEmotion = (label: string) => {
+  const index = form.emotions.indexOf(label);
+  if (index >= 0) {
+    form.emotions.splice(index, 1);
+    return;
+  }
+  form.emotions.push(label);
+};
+
+const submitReview = () => {
+  ElMessage.success('演示模式：梦票已投递到放映室');
+};
+</script>
+
+<style scoped>
+.dream-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.workbench {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 36px;
+  background:
+    radial-gradient(circle at 78% 20%, rgba(240,171,252,0.16), transparent 28%),
+    rgba(12,15,31,0.78);
+}
+
+.bench-title h1 {
+  margin: 18px 0 10px;
+  font-size: clamp(48px, 8vw, 96px);
+  line-height: 0.9;
+}
+
+.bench-title p {
+  max-width: 660px;
+  color: rgba(248,251,255,0.72);
+  line-height: 1.8;
+}
+
+.kicker {
+  color: #cffafe;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.primary-dream {
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 20px;
+  color: #090814;
+  background: linear-gradient(135deg, #7dd3fc, #f0abfc);
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 22px;
+}
+
+.manuscript {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 34px 26px 26px 58px;
+  color: var(--paper-ink);
+  background:
+    linear-gradient(90deg, rgba(49,37,19,0.08) 1px, transparent 1px),
+    linear-gradient(#fff8df, #fff0b8);
+  background-size: 28px 28px, auto;
+  box-shadow: 0 28px 75px rgba(0,0,0,0.35);
+}
+
+.paper-holes {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 20px;
+  width: 14px;
+  background: radial-gradient(circle, rgba(49,37,19,0.28) 0 5px, transparent 6px) center 24px / 14px 46px repeat-y;
+}
+
+.paint-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.paint-box button {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 14px;
+  color: #090814;
+  background: color-mix(in srgb, var(--paint) 72%, #fff);
+  cursor: pointer;
+  font-weight: 900;
+  opacity: 0.72;
+}
+
+.paint-box button.active {
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(49,37,19,0.12), 0 0 24px color-mix(in srgb, var(--paint) 48%, transparent);
+}
+
+.switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.preview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.preview-ticket {
+  padding: 24px;
+}
+
+.stub {
+  display: inline-flex;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  padding: 6px 10px;
+  color: #090814;
+  background: #fde68a;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.preview-cover {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.preview-cover img {
+  width: 110px;
+  height: 148px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.preview-cover h3,
+.preview-ticket h2 {
+  margin: 10px 0;
+}
+
+.preview-ticket p {
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.spoiler-strip {
+  margin: 12px 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: #fff7ed;
+  background: repeating-linear-gradient(45deg, #991b1b 0 12px, #7f1d1d 12px 24px);
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.check-card {
+  padding: 22px;
+}
+
+.check-card h3 {
+  margin: 0 0 14px;
+}
+
+.check-row {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.check-row span {
+  border-radius: 999px;
+  padding: 5px 8px;
+  color: #090814;
+  background: #94a3b8;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.check-row span.pass {
+  background: #86efac;
+  box-shadow: 0 0 20px rgba(134,239,172,0.35);
+}
+
+.check-row p,
+.inspiration p {
+  margin: 0;
+  color: rgba(248,251,255,0.72);
+  line-height: 1.6;
+}
+
+.inspiration {
+  margin-top: 18px;
+  border: 1px dashed rgba(253,230,138,0.38);
+  border-radius: 16px;
+  padding: 16px;
+  background: rgba(253,230,138,0.08);
+}
+
+.inspiration strong {
+  color: #fef3c7;
+}
+
+@media (max-width: 900px) {
+  .workbench,
+  .editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workbench {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>
