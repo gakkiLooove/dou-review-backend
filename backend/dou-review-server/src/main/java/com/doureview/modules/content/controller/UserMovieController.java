@@ -33,12 +33,12 @@ public class UserMovieController {
     }
 
     @GetMapping("/{movieId}")
-    public Result<MovieDetailVO> getMovieDetail(@PathVariable Long movieId) {
+    public Result<MovieDetailVO> getMovieDetail(@PathVariable("movieId") Long movieId) {
         return Result.success(movieService.getMovieDetail(movieId, false));
     }
 
     @GetMapping("/{movieId}/reviews")
-    public Result<PageVO<ReviewListItemVO>> queryMovieReviews(@PathVariable Long movieId, @ModelAttribute ReviewQueryDTO dto) {
+    public Result<PageVO<ReviewListItemVO>> queryMovieReviews(@PathVariable("movieId") Long movieId, @ModelAttribute ReviewQueryDTO dto) {
         return Result.success(reviewService.queryMovieReviews(movieId, dto));
     }
 }

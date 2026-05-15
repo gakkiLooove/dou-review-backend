@@ -18,4 +18,7 @@ public class MovieCategoryRel {
 
     @TableField("category_id")
     private Long categoryId;
+
+    @TableField("is_deleted")
+    private Integer isDeleted;
 }

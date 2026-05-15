@@ -3,8 +3,13 @@ package com.doureview.modules.content.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.doureview.common.api.PageVO;
+import com.doureview.common.cache.CacheKeys;
+import com.doureview.common.cache.CacheService;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
+import com.doureview.events.DomainEvent;
+import com.doureview.events.DomainEventPublisher;
+import com.doureview.events.DomainEventTypes;
 import com.doureview.modules.content.dto.MovieQueryDTO;
 import com.doureview.modules.content.dto.MovieUpsertDTO;
 import com.doureview.modules.content.dto.UpdateMovieStatusDTO;
@@ -29,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -54,6 +60,8 @@ public class MovieServiceImpl implements MovieService {
     private final MovieTagRelMapper movieTagRelMapper;
     private final PersonMapper personMapper;
     private final MoviePersonRelMapper moviePersonRelMapper;
+    private final CacheService cacheService;
+    private final DomainEventPublisher domainEventPublisher;
 
     public MovieServiceImpl(MovieMapper movieMapper,
                             MovieCategoryMapper movieCategoryMapper,
@@ -61,7 +69,9 @@ public class MovieServiceImpl implements MovieService {
                             MovieTagMapper movieTagMapper,
                             MovieTagRelMapper movieTagRelMapper,
                             PersonMapper personMapper,
-                            MoviePersonRelMapper moviePersonRelMapper) {
+                            MoviePersonRelMapper moviePersonRelMapper,
+                            CacheService cacheService,
+                            DomainEventPublisher domainEventPublisher) {
         this.movieMapper = movieMapper;
         this.movieCategoryMapper = movieCategoryMapper;
         this.movieCategoryRelMapper = movieCategoryRelMapper;
@@ -69,6 +79,8 @@ public class MovieServiceImpl implements MovieService {
         this.movieTagRelMapper = movieTagRelMapper;
         this.personMapper = personMapper;
         this.moviePersonRelMapper = moviePersonRelMapper;
+        this.cacheService = cacheService;
+        this.domainEventPublisher = domainEventPublisher;
     }
 
     @Override
@@ -121,17 +133,19 @@ public class MovieServiceImpl implements MovieService {
 
     @Override
     public MovieDetailVO getMovieDetail(Long movieId, boolean admin) {
-        LambdaQueryWrapper<Movie> wrapper = new LambdaQueryWrapper<Movie>()
-                .eq(Movie::getId, movieId)
-                .eq(Movie::getIsDeleted, NOT_DELETED);
-        if (!admin) {
-            wrapper.eq(Movie::getStatus, MOVIE_STATUS_PUBLISHED);
-        }
-        Movie movie = movieMapper.selectOne(wrapper);
-        if (movie == null) {
-            throw new BizException(ErrorCode.NOT_FOUND, "Movie not found");
-        }
-        return toDetail(movie);
+        return cacheService.getOrLoad(CacheKeys.movieDetail(movieId, admin), MovieDetailVO.class, Duration.ofMinutes(10), () -> {
+            LambdaQueryWrapper<Movie> wrapper = new LambdaQueryWrapper<Movie>()
+                    .eq(Movie::getId, movieId)
+                    .eq(Movie::getIsDeleted, NOT_DELETED);
+            if (!admin) {
+                wrapper.eq(Movie::getStatus, MOVIE_STATUS_PUBLISHED);
+            }
+            Movie movie = movieMapper.selectOne(wrapper);
+            if (movie == null) {
+                throw new BizException(ErrorCode.NOT_FOUND, "Movie not found");
+            }
+            return toDetail(movie);
+        });
     }
 
     @Override
@@ -142,6 +156,8 @@ public class MovieServiceImpl implements MovieService {
         movie.setIsDeleted(NOT_DELETED);
         movieMapper.insert(movie);
         syncRelations(movie.getId(), dto);
+        invalidateMovie(movie.getId());
+        publishMovieChanged(movie.getId());
         return movie.getId();
     }
 
@@ -152,6 +168,8 @@ public class MovieServiceImpl implements MovieService {
         fillMovie(movie, dto);
         movieMapper.updateById(movie);
         syncRelations(movieId, dto);
+        invalidateMovie(movieId);
+        publishMovieChanged(movieId);
     }
 
     @Override
@@ -159,6 +177,8 @@ public class MovieServiceImpl implements MovieService {
         Movie movie = requireMovie(movieId);
         movie.setStatus(dto.getStatus());
         movieMapper.updateById(movie);
+        invalidateMovie(movieId);
+        publishMovieChanged(movieId);
     }
 
     private MovieDetailVO toDetail(Movie movie) {
@@ -204,6 +224,7 @@ public class MovieServiceImpl implements MovieService {
             MovieCategoryRel rel = new MovieCategoryRel();
             rel.setMovieId(movieId);
             rel.setCategoryId(category.getId());
+            rel.setIsDeleted(NOT_DELETED);
             movieCategoryRelMapper.insert(rel);
         }
 
@@ -213,6 +234,7 @@ public class MovieServiceImpl implements MovieService {
             MovieTagRel rel = new MovieTagRel();
             rel.setMovieId(movieId);
             rel.setTagId(tag.getId());
+            rel.setIsDeleted(NOT_DELETED);
             movieTagRelMapper.insert(rel);
         }
 
@@ -236,10 +258,15 @@ public class MovieServiceImpl implements MovieService {
         MovieCategory category = movieCategoryMapper.selectOne(new LambdaQueryWrapper<MovieCategory>()
                 .eq(MovieCategory::getCategoryName, name));
         if (category != null) {
+            if (category.getIsDeleted() != null && category.getIsDeleted() != NOT_DELETED) {
+                category.setIsDeleted(NOT_DELETED);
+                movieCategoryMapper.updateById(category);
+            }
             return category;
         }
         category = new MovieCategory();
         category.setCategoryName(name);
+        category.setIsDeleted(NOT_DELETED);
         movieCategoryMapper.insert(category);
         return category;
     }
@@ -247,10 +274,15 @@ public class MovieServiceImpl implements MovieService {
     private MovieTag resolveTag(String name) {
         MovieTag tag = movieTagMapper.selectOne(new LambdaQueryWrapper<MovieTag>().eq(MovieTag::getTagName, name));
         if (tag != null) {
+            if (tag.getIsDeleted() != null && tag.getIsDeleted() != NOT_DELETED) {
+                tag.setIsDeleted(NOT_DELETED);
+                movieTagMapper.updateById(tag);
+            }
             return tag;
         }
         tag = new MovieTag();
         tag.setTagName(name);
+        tag.setIsDeleted(NOT_DELETED);
         movieTagMapper.insert(tag);
         return tag;
     }
@@ -287,12 +319,14 @@ public class MovieServiceImpl implements MovieService {
             return null;
         }
         MovieCategory category = movieCategoryMapper.selectOne(new LambdaQueryWrapper<MovieCategory>()
-                .eq(MovieCategory::getCategoryName, categoryName.trim()));
+                .eq(MovieCategory::getCategoryName, categoryName.trim())
+                .eq(MovieCategory::getIsDeleted, NOT_DELETED));
         if (category == null) {
             return new HashSet<>();
         }
         return movieCategoryRelMapper.selectList(new LambdaQueryWrapper<MovieCategoryRel>()
-                        .eq(MovieCategoryRel::getCategoryId, category.getId()))
+                        .eq(MovieCategoryRel::getCategoryId, category.getId())
+                        .eq(MovieCategoryRel::getIsDeleted, NOT_DELETED))
                 .stream()
                 .map(MovieCategoryRel::getMovieId)
                 .collect(Collectors.toCollection(HashSet::new));
@@ -302,11 +336,15 @@ public class MovieServiceImpl implements MovieService {
         if (!hasText(tagName)) {
             return null;
         }
-        MovieTag tag = movieTagMapper.selectOne(new LambdaQueryWrapper<MovieTag>().eq(MovieTag::getTagName, tagName.trim()));
+        MovieTag tag = movieTagMapper.selectOne(new LambdaQueryWrapper<MovieTag>()
+                .eq(MovieTag::getTagName, tagName.trim())
+                .eq(MovieTag::getIsDeleted, NOT_DELETED));
         if (tag == null) {
             return new HashSet<>();
         }
-        return movieTagRelMapper.selectList(new LambdaQueryWrapper<MovieTagRel>().eq(MovieTagRel::getTagId, tag.getId()))
+        return movieTagRelMapper.selectList(new LambdaQueryWrapper<MovieTagRel>()
+                        .eq(MovieTagRel::getTagId, tag.getId())
+                        .eq(MovieTagRel::getIsDeleted, NOT_DELETED))
                 .stream()
                 .map(MovieTagRel::getMovieId)
                 .collect(Collectors.toCollection(HashSet::new));
@@ -317,14 +355,17 @@ public class MovieServiceImpl implements MovieService {
             return Map.of();
         }
         List<MovieCategoryRel> rels = movieCategoryRelMapper.selectList(new LambdaQueryWrapper<MovieCategoryRel>()
-                .in(MovieCategoryRel::getMovieId, movieIds));
+                .in(MovieCategoryRel::getMovieId, movieIds)
+                .eq(MovieCategoryRel::getIsDeleted, NOT_DELETED));
         if (rels.isEmpty()) {
             return Map.of();
         }
         Map<Long, String> categoryNameMap = movieCategoryMapper.selectBatchIds(rels.stream().map(MovieCategoryRel::getCategoryId).collect(Collectors.toSet()))
                 .stream()
+                .filter(category -> category.getIsDeleted() == null || category.getIsDeleted() == NOT_DELETED)
                 .collect(Collectors.toMap(MovieCategory::getId, MovieCategory::getCategoryName));
         return rels.stream()
+                .filter(rel -> categoryNameMap.containsKey(rel.getCategoryId()))
                 .collect(Collectors.groupingBy(
                         MovieCategoryRel::getMovieId,
                         Collectors.mapping(rel -> categoryNameMap.get(rel.getCategoryId()), Collectors.toList())
@@ -335,14 +376,18 @@ public class MovieServiceImpl implements MovieService {
         if (movieIds.isEmpty()) {
             return Map.of();
         }
-        List<MovieTagRel> rels = movieTagRelMapper.selectList(new LambdaQueryWrapper<MovieTagRel>().in(MovieTagRel::getMovieId, movieIds));
+        List<MovieTagRel> rels = movieTagRelMapper.selectList(new LambdaQueryWrapper<MovieTagRel>()
+                .in(MovieTagRel::getMovieId, movieIds)
+                .eq(MovieTagRel::getIsDeleted, NOT_DELETED));
         if (rels.isEmpty()) {
             return Map.of();
         }
         Map<Long, String> tagNameMap = movieTagMapper.selectBatchIds(rels.stream().map(MovieTagRel::getTagId).collect(Collectors.toSet()))
                 .stream()
+                .filter(tag -> tag.getIsDeleted() == null || tag.getIsDeleted() == NOT_DELETED)
                 .collect(Collectors.toMap(MovieTag::getId, MovieTag::getTagName));
         return rels.stream()
+                .filter(rel -> tagNameMap.containsKey(rel.getTagId()))
                 .collect(Collectors.groupingBy(
                         MovieTagRel::getMovieId,
                         Collectors.mapping(rel -> tagNameMap.get(rel.getTagId()), Collectors.toList())
@@ -408,5 +453,15 @@ public class MovieServiceImpl implements MovieService {
             return DEFAULT_PAGE_SIZE;
         }
         return Math.min(pageSize, MAX_PAGE_SIZE);
+    }
+
+    private void invalidateMovie(Long movieId) {
+        cacheService.delete(CacheKeys.movieDetail(movieId, true), CacheKeys.movieDetail(movieId, false), CacheKeys.dashboardMetrics());
+    }
+
+    private void publishMovieChanged(Long movieId) {
+        DomainEvent event = DomainEvent.of(DomainEventTypes.MOVIE_CHANGED);
+        event.setMovieId(movieId);
+        domainEventPublisher.publishAfterCommit(event);
     }
 }

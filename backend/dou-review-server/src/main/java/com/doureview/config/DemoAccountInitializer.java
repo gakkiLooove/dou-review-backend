@@ -7,12 +7,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
+@Order(1)
 public class DemoAccountInitializer implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoAccountInitializer.class);
@@ -46,6 +48,15 @@ public class DemoAccountInitializer implements ApplicationRunner {
         Long count = sysUserMapper.selectCount(new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getMobile, account.mobile()));
         if (count != null && count > 0) {
+            SysUser user = sysUserMapper.selectOne(new LambdaQueryWrapper<SysUser>()
+                    .eq(SysUser::getMobile, account.mobile()));
+            user.setRoleCode(account.roleCode());
+            user.setStatus(1);
+            user.setPasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
+            if (user.getNickname() == null || user.getNickname().isBlank()) {
+                user.setNickname(account.nickname());
+            }
+            sysUserMapper.updateById(user);
             return;
         }
         SysUser user = new SysUser();

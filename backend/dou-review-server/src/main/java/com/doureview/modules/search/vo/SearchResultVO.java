@@ -6,6 +6,9 @@ public class SearchResultVO {
     private Long refId;
     private String title;
 
+    public SearchResultVO() {
+    }
+
     public SearchResultVO(String type, Long refId, String title) {
         this.type = type;
         this.refId = refId;
@@ -22,5 +25,17 @@ public class SearchResultVO {
 
     public String getTitle() {
         return title;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public void setRefId(Long refId) {
+        this.refId = refId;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 }

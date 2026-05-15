@@ -4,9 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.doureview.common.api.PageVO;
+import com.doureview.common.cache.CacheKeys;
+import com.doureview.common.cache.CacheService;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
 import com.doureview.common.util.SecurityUtil;
+import com.doureview.events.DomainEvent;
+import com.doureview.events.DomainEventPublisher;
+import com.doureview.events.DomainEventTypes;
 import com.doureview.modules.auth.entity.SysUser;
 import com.doureview.modules.auth.mapper.SysUserMapper;
 import com.doureview.modules.content.entity.Movie;
@@ -34,6 +39,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +66,8 @@ public class ReviewServiceImpl implements ReviewService {
     private final SysUserMapper sysUserMapper;
     private final SensitiveWordMapper sensitiveWordMapper;
     private final NotificationService notificationService;
+    private final CacheService cacheService;
+    private final DomainEventPublisher domainEventPublisher;
 
     public ReviewServiceImpl(ReviewMapper reviewMapper,
                              ReviewContentMapper reviewContentMapper,
@@ -68,7 +76,9 @@ public class ReviewServiceImpl implements ReviewService {
                              MovieMapper movieMapper,
                              SysUserMapper sysUserMapper,
                              SensitiveWordMapper sensitiveWordMapper,
-                             NotificationService notificationService) {
+                             NotificationService notificationService,
+                             CacheService cacheService,
+                             DomainEventPublisher domainEventPublisher) {
         this.reviewMapper = reviewMapper;
         this.reviewContentMapper = reviewContentMapper;
         this.reviewStatMapper = reviewStatMapper;
@@ -77,6 +87,8 @@ public class ReviewServiceImpl implements ReviewService {
         this.sysUserMapper = sysUserMapper;
         this.sensitiveWordMapper = sensitiveWordMapper;
         this.notificationService = notificationService;
+        this.cacheService = cacheService;
+        this.domainEventPublisher = domainEventPublisher;
     }
 
     @Override
@@ -113,13 +125,21 @@ public class ReviewServiceImpl implements ReviewService {
         stat.setFavoriteCount(0L);
         stat.setCommentCount(0L);
         reviewStatMapper.insert(stat);
+        cacheService.delete(CacheKeys.dashboardMetrics(), CacheKeys.recommendations(userId));
+        DomainEvent event = DomainEvent.of(DomainEventTypes.REVIEW_CREATED);
+        event.setReviewId(review.getId());
+        event.setMovieId(review.getMovieId());
+        event.setActorId(userId);
+        domainEventPublisher.publishAfterCommit(event);
         return review.getId();
     }
 
     @Override
     public ReviewDetailVO getReviewDetail(Long reviewId) {
-        Review review = requireReview(reviewId);
-        return toDetailVO(review);
+        return cacheService.getOrLoad(CacheKeys.reviewDetail(reviewId), ReviewDetailVO.class, Duration.ofMinutes(5), () -> {
+            Review review = requireReview(reviewId);
+            return toDetailVO(review);
+        });
     }
 
     @Override
@@ -174,6 +194,13 @@ public class ReviewServiceImpl implements ReviewService {
         reviewStatMapper.update(null, new LambdaUpdateWrapper<ReviewStat>()
                 .eq(ReviewStat::getReviewId, dto.getReviewId())
                 .setSql("comment_count = comment_count + 1"));
+        cacheService.delete(CacheKeys.reviewDetail(dto.getReviewId()), CacheKeys.recommendations(comment.getUserId()));
+        DomainEvent event = DomainEvent.of(DomainEventTypes.COMMENT_CREATED);
+        event.setReviewId(dto.getReviewId());
+        event.setMovieId(review.getMovieId());
+        event.setActorId(comment.getUserId());
+        event.setAction("COMMENT");
+        domainEventPublisher.publishAfterCommit(event);
         return comment.getId();
     }
 
@@ -220,6 +247,13 @@ public class ReviewServiceImpl implements ReviewService {
         }
         reviewMapper.updateById(review);
         refreshMovieScore(review.getMovieId());
+        cacheService.delete(CacheKeys.reviewDetail(reviewId), CacheKeys.movieDetail(review.getMovieId(), true), CacheKeys.movieDetail(review.getMovieId(), false), CacheKeys.dashboardMetrics());
+        DomainEvent event = DomainEvent.of(DomainEventTypes.REVIEW_MODERATED);
+        event.setReviewId(review.getId());
+        event.setMovieId(review.getMovieId());
+        event.setUserId(review.getUserId());
+        event.setAction(action);
+        domainEventPublisher.publishAfterCommit(event);
         notificationService.createNotification(
                 review.getUserId(),
                 "moderation",

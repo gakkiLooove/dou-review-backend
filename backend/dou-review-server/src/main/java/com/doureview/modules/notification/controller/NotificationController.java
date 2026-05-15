@@ -32,7 +32,7 @@ public class NotificationController {
     }
 
     @PutMapping("/{notificationId}/read")
-    public Result<Void> markRead(@PathVariable Long notificationId) {
+    public Result<Void> markRead(@PathVariable("notificationId") Long notificationId) {
         notificationService.markRead(notificationId);
         return Result.success(null);
     }

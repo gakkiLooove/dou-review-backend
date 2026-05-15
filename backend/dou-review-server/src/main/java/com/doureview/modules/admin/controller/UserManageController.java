@@ -31,7 +31,7 @@ public class UserManageController {
     }
 
     @PutMapping("/{userId}/status")
-    public Result<Void> updateUserStatus(@PathVariable Long userId, @Valid @RequestBody UpdateUserStatusDTO dto) {
+    public Result<Void> updateUserStatus(@PathVariable("userId") Long userId, @Valid @RequestBody UpdateUserStatusDTO dto) {
         adminUserService.updateUserStatus(userId, dto);
         return Result.success(null);
     }

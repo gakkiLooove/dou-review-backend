@@ -18,4 +18,7 @@ public class MovieTagRel {
 
     @TableField("tag_id")
     private Long tagId;
+
+    @TableField("is_deleted")
+    private Integer isDeleted;
 }

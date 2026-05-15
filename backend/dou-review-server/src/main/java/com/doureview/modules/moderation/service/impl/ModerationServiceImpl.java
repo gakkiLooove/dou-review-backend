@@ -3,9 +3,14 @@ package com.doureview.modules.moderation.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.doureview.common.api.PageVO;
+import com.doureview.common.cache.CacheKeys;
+import com.doureview.common.cache.CacheService;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
 import com.doureview.common.util.SecurityUtil;
+import com.doureview.events.DomainEvent;
+import com.doureview.events.DomainEventPublisher;
+import com.doureview.events.DomainEventTypes;
 import com.doureview.modules.auth.entity.SysUser;
 import com.doureview.modules.auth.mapper.SysUserMapper;
 import com.doureview.modules.moderation.dto.CreateReportDTO;
@@ -52,6 +57,8 @@ public class ModerationServiceImpl implements ModerationService {
     private final ReviewMapper reviewMapper;
     private final ReviewService reviewService;
     private final NotificationService notificationService;
+    private final CacheService cacheService;
+    private final DomainEventPublisher domainEventPublisher;
 
     public ModerationServiceImpl(ContentReportMapper contentReportMapper,
                                  ModerationTaskMapper moderationTaskMapper,
@@ -60,7 +67,9 @@ public class ModerationServiceImpl implements ModerationService {
                                  SysUserMapper sysUserMapper,
                                  ReviewMapper reviewMapper,
                                  ReviewService reviewService,
-                                 NotificationService notificationService) {
+                                 NotificationService notificationService,
+                                 CacheService cacheService,
+                                 DomainEventPublisher domainEventPublisher) {
         this.contentReportMapper = contentReportMapper;
         this.moderationTaskMapper = moderationTaskMapper;
         this.sensitiveWordMapper = sensitiveWordMapper;
@@ -69,6 +78,8 @@ public class ModerationServiceImpl implements ModerationService {
         this.reviewMapper = reviewMapper;
         this.reviewService = reviewService;
         this.notificationService = notificationService;
+        this.cacheService = cacheService;
+        this.domainEventPublisher = domainEventPublisher;
     }
 
     @Override
@@ -89,6 +100,7 @@ public class ModerationServiceImpl implements ModerationService {
         task.setTargetId(report.getTargetId());
         task.setStatus(REPORT_PENDING);
         moderationTaskMapper.insert(task);
+        cacheService.delete(CacheKeys.dashboardMetrics());
         return report.getId();
     }
 
@@ -148,6 +160,7 @@ public class ModerationServiceImpl implements ModerationService {
             throw new BizException(ErrorCode.BAD_REQUEST, "Decision must be ACCEPT or REJECT");
         }
         contentReportMapper.updateById(report);
+        cacheService.delete(CacheKeys.dashboardMetrics());
 
         List<ModerationTask> tasks = moderationTaskMapper.selectList(new LambdaQueryWrapper<ModerationTask>()
                 .eq(ModerationTask::getTargetType, report.getTargetType())
@@ -160,6 +173,12 @@ public class ModerationServiceImpl implements ModerationService {
             task.setAssigneeId(SecurityUtil.currentUserId());
             moderationTaskMapper.updateById(task);
         }
+        DomainEvent event = DomainEvent.of(DomainEventTypes.REPORT_DECIDED);
+        event.setTargetType(report.getTargetType());
+        event.setTargetId(report.getTargetId());
+        event.setAction(decision);
+        event.setActorId(SecurityUtil.currentUserId());
+        domainEventPublisher.publishAfterCommit(event);
     }
 
     @Override

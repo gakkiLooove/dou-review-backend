@@ -1,6 +1,8 @@
 package com.doureview.modules.notification.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.doureview.common.cache.CacheKeys;
+import com.doureview.common.cache.CacheService;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
 import com.doureview.common.util.SecurityUtil;
@@ -25,10 +27,14 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationMapper notificationMapper;
     private final NotificationReadMapper notificationReadMapper;
+    private final CacheService cacheService;
 
-    public NotificationServiceImpl(NotificationMapper notificationMapper, NotificationReadMapper notificationReadMapper) {
+    public NotificationServiceImpl(NotificationMapper notificationMapper,
+                                   NotificationReadMapper notificationReadMapper,
+                                   CacheService cacheService) {
         this.notificationMapper = notificationMapper;
         this.notificationReadMapper = notificationReadMapper;
+        this.cacheService = cacheService;
     }
 
     @Override
@@ -45,6 +51,7 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setBizId(bizId);
         notification.setIsDeleted(NOT_DELETED);
         notificationMapper.insert(notification);
+        cacheService.delete(CacheKeys.notificationUnread(userId));
     }
 
     @Override
@@ -80,7 +87,9 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public Long queryUnreadCount() {
-        return queryMyNotifications().stream().filter(item -> !Boolean.TRUE.equals(item.read())).count();
+        Long userId = SecurityUtil.currentUserId();
+        return cacheService.getOrLoad(CacheKeys.notificationUnread(userId), Long.class, java.time.Duration.ofMinutes(2),
+                () -> queryMyNotifications().stream().filter(item -> !Boolean.TRUE.equals(item.read())).count());
     }
 
     @Override
@@ -105,5 +114,6 @@ public class NotificationServiceImpl implements NotificationService {
         read.setUserId(userId);
         read.setReadTime(LocalDateTime.now());
         notificationReadMapper.insert(read);
+        cacheService.delete(CacheKeys.notificationUnread(userId));
     }
 }

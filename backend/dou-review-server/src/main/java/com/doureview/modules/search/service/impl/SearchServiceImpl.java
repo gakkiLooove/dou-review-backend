@@ -10,6 +10,7 @@ import com.doureview.modules.review.entity.ReviewContent;
 import com.doureview.modules.review.mapper.ReviewContentMapper;
 import com.doureview.modules.review.mapper.ReviewMapper;
 import com.doureview.modules.search.dto.SearchQueryDTO;
+import com.doureview.modules.search.service.SearchIndexService;
 import com.doureview.modules.search.service.SearchService;
 import com.doureview.modules.search.vo.SearchResultVO;
 import org.springframework.stereotype.Service;
@@ -29,11 +30,16 @@ public class SearchServiceImpl implements SearchService {
     private final MovieMapper movieMapper;
     private final ReviewMapper reviewMapper;
     private final ReviewContentMapper reviewContentMapper;
+    private final SearchIndexService searchIndexService;
 
-    public SearchServiceImpl(MovieMapper movieMapper, ReviewMapper reviewMapper, ReviewContentMapper reviewContentMapper) {
+    public SearchServiceImpl(MovieMapper movieMapper,
+                             ReviewMapper reviewMapper,
+                             ReviewContentMapper reviewContentMapper,
+                             SearchIndexService searchIndexService) {
         this.movieMapper = movieMapper;
         this.reviewMapper = reviewMapper;
         this.reviewContentMapper = reviewContentMapper;
+        this.searchIndexService = searchIndexService;
     }
 
     @Override
@@ -43,6 +49,11 @@ public class SearchServiceImpl implements SearchService {
         }
         String keyword = dto.getKeyword().trim();
         int limit = Math.min(dto.getPageSize() == null ? 10 : Math.max(dto.getPageSize(), 1), 50);
+
+        List<SearchResultVO> esResults = searchIndexService.search(keyword, limit);
+        if (!esResults.isEmpty()) {
+            return esResults;
+        }
 
         List<SearchResultVO> results = new ArrayList<>();
         movieMapper.selectList(new LambdaQueryWrapper<Movie>()

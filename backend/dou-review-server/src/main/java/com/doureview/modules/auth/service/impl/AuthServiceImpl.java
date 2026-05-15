@@ -3,17 +3,24 @@ package com.doureview.modules.auth.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.doureview.common.constants.ErrorCode;
+import com.doureview.common.cache.CacheKeys;
+import com.doureview.common.cache.CacheService;
 import com.doureview.common.exception.BizException;
 import com.doureview.common.util.HashUtil;
 import com.doureview.common.util.SecurityUtil;
 import com.doureview.modules.auth.dto.LoginDTO;
 import com.doureview.modules.auth.dto.RefreshTokenDTO;
 import com.doureview.modules.auth.dto.RegisterDTO;
+import com.doureview.modules.auth.dto.SendSmsCodeDTO;
+import com.doureview.modules.auth.dto.SmsLoginDTO;
+import com.doureview.modules.auth.dto.UpdateProfileDTO;
 import com.doureview.modules.auth.entity.AuthRefreshToken;
 import com.doureview.modules.auth.entity.SysUser;
 import com.doureview.modules.auth.mapper.AuthRefreshTokenMapper;
 import com.doureview.modules.auth.mapper.SysUserMapper;
 import com.doureview.modules.auth.service.AuthService;
+import com.doureview.modules.auth.service.SmsCodeService;
+import com.doureview.modules.auth.sms.SmsCodeScene;
 import com.doureview.modules.auth.vo.AuthTokenVO;
 import com.doureview.modules.auth.vo.UserInfoVO;
 import com.doureview.security.jwt.JwtTokenProvider;
@@ -36,15 +43,21 @@ public class AuthServiceImpl implements AuthService {
     private final AuthRefreshTokenMapper authRefreshTokenMapper;
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
+    private final SmsCodeService smsCodeService;
+    private final CacheService cacheService;
 
     public AuthServiceImpl(SysUserMapper sysUserMapper,
                            AuthRefreshTokenMapper authRefreshTokenMapper,
                            JwtTokenProvider jwtTokenProvider,
-                           PasswordEncoder passwordEncoder) {
+                           PasswordEncoder passwordEncoder,
+                           SmsCodeService smsCodeService,
+                           CacheService cacheService) {
         this.sysUserMapper = sysUserMapper;
         this.authRefreshTokenMapper = authRefreshTokenMapper;
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordEncoder = passwordEncoder;
+        this.smsCodeService = smsCodeService;
+        this.cacheService = cacheService;
     }
 
     @Override
@@ -62,22 +75,37 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    public void sendSmsCode(SendSmsCodeDTO dto) {
+        smsCodeService.sendCode(dto.getMobile(), SmsCodeScene.valueOf(dto.getScene()));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AuthTokenVO smsLogin(SmsLoginDTO dto) {
+        smsCodeService.consumeCode(dto.getMobile(), SmsCodeScene.LOGIN, dto.getCode());
+        SysUser user = sysUserMapper.selectOne(new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getMobile, dto.getMobile()));
+        if (user == null) {
+            user = createUser(dto.getMobile(), dto.getNickname(), dto.getPassword());
+        }
+        if (!Objects.equals(user.getStatus(), USER_STATUS_ACTIVE)) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "User is unavailable");
+        }
+        return buildAndPersistTokenResponse(user);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public AuthTokenVO register(RegisterDTO dto) {
-        validatePasswordRule(dto.getPassword());
+        smsCodeService.consumeCode(dto.getMobile(), SmsCodeScene.REGISTER, dto.getCode());
+        validatePasswordIfPresent(dto.getPassword());
         Long duplicated = sysUserMapper.selectCount(new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getMobile, dto.getMobile()));
         if (duplicated != null && duplicated > 0) {
             throw new BizException(ErrorCode.BAD_REQUEST, "Mobile is already registered");
         }
 
-        SysUser user = new SysUser();
-        user.setMobile(dto.getMobile());
-        user.setNickname(dto.getNickname() == null || dto.getNickname().isBlank() ? defaultNickname(dto.getMobile()) : dto.getNickname());
-        user.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
-        user.setRoleCode("USER");
-        user.setStatus(USER_STATUS_ACTIVE);
-        sysUserMapper.insert(user);
+        SysUser user = createUser(dto.getMobile(), dto.getNickname(), dto.getPassword());
 
         return buildAndPersistTokenResponse(user);
     }
@@ -125,6 +153,19 @@ public class AuthServiceImpl implements AuthService {
         if (user == null || !Objects.equals(user.getStatus(), USER_STATUS_ACTIVE)) {
             throw new BizException(ErrorCode.UNAUTHORIZED, "User is unavailable");
         }
+        return toUserInfo(user);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public UserInfoVO updateProfile(UpdateProfileDTO dto) {
+        Long userId = SecurityUtil.currentUserId();
+        SysUser user = sysUserMapper.selectById(userId);
+        if (user == null || !Objects.equals(user.getStatus(), USER_STATUS_ACTIVE)) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "User is unavailable");
+        }
+        user.setNickname(dto.getNickname().trim());
+        sysUserMapper.updateById(user);
         return toUserInfo(user);
     }
 
@@ -180,12 +221,32 @@ public class AuthServiceImpl implements AuthService {
                 .set(AuthRefreshToken::getStatus, REFRESH_STATUS_REVOKED));
     }
 
-    private void validatePasswordRule(String password) {
+    private SysUser createUser(String mobile, String nickname, String password) {
+        validatePasswordIfPresent(password);
+        SysUser user = new SysUser();
+        user.setMobile(mobile);
+        user.setNickname(nickname == null || nickname.isBlank() ? defaultNickname(mobile) : nickname.trim());
+        user.setPasswordHash(passwordEncoder.encode(password == null || password.isBlank() ? randomUnusablePassword() : password));
+        user.setRoleCode("USER");
+        user.setStatus(USER_STATUS_ACTIVE);
+        sysUserMapper.insert(user);
+        cacheService.delete(CacheKeys.dashboardMetrics());
+        return user;
+    }
+
+    private void validatePasswordIfPresent(String password) {
+        if (password == null || password.isBlank()) {
+            return;
+        }
         boolean hasLetter = password.chars().anyMatch(Character::isLetter);
         boolean hasDigit = password.chars().anyMatch(Character::isDigit);
         if (!hasLetter || !hasDigit) {
             throw new BizException(ErrorCode.BAD_REQUEST, "Password must contain letters and digits");
         }
+    }
+
+    private String randomUnusablePassword() {
+        return java.util.UUID.randomUUID() + "-sms-only";
     }
 
     private String defaultNickname(String mobile) {

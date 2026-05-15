@@ -31,7 +31,7 @@ public class InteractionController {
     }
 
     @DeleteMapping("/likes/{reviewId}")
-    public Result<Map<String, Object>> unlike(@PathVariable Long reviewId) {
+    public Result<Map<String, Object>> unlike(@PathVariable("reviewId") Long reviewId) {
         return Result.success(Map.of("liked", interactionService.unlikeReview(reviewId), "reviewId", reviewId));
     }
 
@@ -41,7 +41,7 @@ public class InteractionController {
     }
 
     @DeleteMapping("/favorites/{reviewId}")
-    public Result<Map<String, Object>> unfavorite(@PathVariable Long reviewId) {
+    public Result<Map<String, Object>> unfavorite(@PathVariable("reviewId") Long reviewId) {
         return Result.success(Map.of("favorited", interactionService.unfavoriteReview(reviewId), "reviewId", reviewId));
     }
 
@@ -51,7 +51,7 @@ public class InteractionController {
     }
 
     @DeleteMapping("/follows/{followingId}")
-    public Result<Map<String, Object>> unfollow(@PathVariable Long followingId) {
+    public Result<Map<String, Object>> unfollow(@PathVariable("followingId") Long followingId) {
         return Result.success(Map.of("followed", interactionService.unfollowUser(followingId), "followingId", followingId));
     }
 }

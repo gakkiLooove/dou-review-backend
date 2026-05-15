@@ -2,9 +2,14 @@ package com.doureview.modules.interaction.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.doureview.common.cache.CacheKeys;
+import com.doureview.common.cache.CacheService;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
 import com.doureview.common.util.SecurityUtil;
+import com.doureview.events.DomainEvent;
+import com.doureview.events.DomainEventPublisher;
+import com.doureview.events.DomainEventTypes;
 import com.doureview.modules.auth.entity.SysUser;
 import com.doureview.modules.auth.mapper.SysUserMapper;
 import com.doureview.modules.interaction.entity.ReviewFavorite;
@@ -35,6 +40,8 @@ public class InteractionServiceImpl implements InteractionService {
     private final ReviewStatMapper reviewStatMapper;
     private final SysUserMapper sysUserMapper;
     private final NotificationService notificationService;
+    private final CacheService cacheService;
+    private final DomainEventPublisher domainEventPublisher;
 
     public InteractionServiceImpl(ReviewLikeMapper reviewLikeMapper,
                                   ReviewFavoriteMapper reviewFavoriteMapper,
@@ -42,7 +49,9 @@ public class InteractionServiceImpl implements InteractionService {
                                   ReviewMapper reviewMapper,
                                   ReviewStatMapper reviewStatMapper,
                                   SysUserMapper sysUserMapper,
-                                  NotificationService notificationService) {
+                                  NotificationService notificationService,
+                                  CacheService cacheService,
+                                  DomainEventPublisher domainEventPublisher) {
         this.reviewLikeMapper = reviewLikeMapper;
         this.reviewFavoriteMapper = reviewFavoriteMapper;
         this.userFollowMapper = userFollowMapper;
@@ -50,6 +59,8 @@ public class InteractionServiceImpl implements InteractionService {
         this.reviewStatMapper = reviewStatMapper;
         this.sysUserMapper = sysUserMapper;
         this.notificationService = notificationService;
+        this.cacheService = cacheService;
+        this.domainEventPublisher = domainEventPublisher;
     }
 
     @Override
@@ -71,6 +82,7 @@ public class InteractionServiceImpl implements InteractionService {
         reviewStatMapper.update(null, new LambdaUpdateWrapper<ReviewStat>()
                 .eq(ReviewStat::getReviewId, reviewId)
                 .setSql("like_count = like_count + 1"));
+        afterInteraction(review, userId, "LIKE");
         notifyReviewOwner(review, userId, "interaction", "收到新的点赞", "你的影评收到了一次点赞");
         return true;
     }
@@ -86,6 +98,8 @@ public class InteractionServiceImpl implements InteractionService {
             reviewStatMapper.update(null, new LambdaUpdateWrapper<ReviewStat>()
                     .eq(ReviewStat::getReviewId, reviewId)
                     .setSql("like_count = GREATEST(like_count - 1, 0)"));
+            publishInteraction(reviewId, null, userId, "UNLIKE");
+            cacheService.delete(CacheKeys.reviewDetail(reviewId), CacheKeys.recommendations(userId));
         }
         return false;
     }
@@ -109,6 +123,7 @@ public class InteractionServiceImpl implements InteractionService {
         reviewStatMapper.update(null, new LambdaUpdateWrapper<ReviewStat>()
                 .eq(ReviewStat::getReviewId, reviewId)
                 .setSql("favorite_count = favorite_count + 1"));
+        afterInteraction(review, userId, "FAVORITE");
         notifyReviewOwner(review, userId, "interaction", "收到新的收藏", "你的影评被用户收藏");
         return true;
     }
@@ -124,6 +139,8 @@ public class InteractionServiceImpl implements InteractionService {
             reviewStatMapper.update(null, new LambdaUpdateWrapper<ReviewStat>()
                     .eq(ReviewStat::getReviewId, reviewId)
                     .setSql("favorite_count = GREATEST(favorite_count - 1, 0)"));
+            publishInteraction(reviewId, null, userId, "UNFAVORITE");
+            cacheService.delete(CacheKeys.reviewDetail(reviewId), CacheKeys.recommendations(userId));
         }
         return false;
     }
@@ -191,5 +208,19 @@ public class InteractionServiceImpl implements InteractionService {
         if (review.getUserId() != null && !review.getUserId().equals(actorId)) {
             notificationService.createNotification(review.getUserId(), type, title, content, "REVIEW", review.getId());
         }
+    }
+
+    private void afterInteraction(Review review, Long actorId, String action) {
+        cacheService.delete(CacheKeys.reviewDetail(review.getId()), CacheKeys.recommendations(actorId));
+        publishInteraction(review.getId(), review.getMovieId(), actorId, action);
+    }
+
+    private void publishInteraction(Long reviewId, Long movieId, Long actorId, String action) {
+        DomainEvent event = DomainEvent.of(DomainEventTypes.INTERACTION_CHANGED);
+        event.setReviewId(reviewId);
+        event.setMovieId(movieId);
+        event.setActorId(actorId);
+        event.setAction(action);
+        domainEventPublisher.publishAfterCommit(event);
     }
 }

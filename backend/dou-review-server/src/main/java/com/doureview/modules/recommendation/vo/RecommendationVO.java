@@ -5,6 +5,9 @@ public class RecommendationVO {
     private Long movieId;
     private String reason;
 
+    public RecommendationVO() {
+    }
+
     public RecommendationVO(Long movieId, String reason) {
         this.movieId = movieId;
         this.reason = reason;
@@ -16,5 +19,13 @@ public class RecommendationVO {
 
     public String getReason() {
         return reason;
+    }
+
+    public void setMovieId(Long movieId) {
+        this.movieId = movieId;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
     }
 }

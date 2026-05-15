@@ -36,7 +36,7 @@ public class AdminMovieController {
     }
 
     @GetMapping("/{movieId}")
-    public Result<MovieDetailVO> getMovieDetailForAdmin(@PathVariable Long movieId) {
+    public Result<MovieDetailVO> getMovieDetailForAdmin(@PathVariable("movieId") Long movieId) {
         return Result.success(movieService.getMovieDetail(movieId, true));
     }
 
@@ -46,13 +46,13 @@ public class AdminMovieController {
     }
 
     @PutMapping("/{movieId}")
-    public Result<Void> updateMovie(@PathVariable Long movieId, @Valid @RequestBody MovieUpsertDTO dto) {
+    public Result<Void> updateMovie(@PathVariable("movieId") Long movieId, @Valid @RequestBody MovieUpsertDTO dto) {
         movieService.updateMovie(movieId, dto);
         return Result.success(null);
     }
 
     @PutMapping("/{movieId}/status")
-    public Result<Void> updateMovieStatus(@PathVariable Long movieId, @Valid @RequestBody UpdateMovieStatusDTO dto) {
+    public Result<Void> updateMovieStatus(@PathVariable("movieId") Long movieId, @Valid @RequestBody UpdateMovieStatusDTO dto) {
         movieService.updateMovieStatus(movieId, dto);
         return Result.success(null);
     }

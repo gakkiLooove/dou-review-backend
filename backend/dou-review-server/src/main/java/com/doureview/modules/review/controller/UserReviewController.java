@@ -38,12 +38,12 @@ public class UserReviewController {
     }
 
     @GetMapping("/{reviewId}")
-    public Result<ReviewDetailVO> getReviewDetail(@PathVariable Long reviewId) {
+    public Result<ReviewDetailVO> getReviewDetail(@PathVariable("reviewId") Long reviewId) {
         return Result.success(reviewService.getReviewDetail(reviewId));
     }
 
     @GetMapping("/movie/{movieId}")
-    public Result<PageVO<ReviewListItemVO>> queryMovieReviews(@PathVariable Long movieId, @ModelAttribute ReviewQueryDTO dto) {
+    public Result<PageVO<ReviewListItemVO>> queryMovieReviews(@PathVariable("movieId") Long movieId, @ModelAttribute ReviewQueryDTO dto) {
         return Result.success(reviewService.queryMovieReviews(movieId, dto));
     }
 
@@ -53,7 +53,7 @@ public class UserReviewController {
     }
 
     @GetMapping("/{reviewId}/comments")
-    public Result<List<CommentVO>> queryComments(@PathVariable Long reviewId) {
+    public Result<List<CommentVO>> queryComments(@PathVariable("reviewId") Long reviewId) {
         return Result.success(reviewService.queryComments(reviewId));
     }
 }

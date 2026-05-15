@@ -16,6 +16,7 @@
     <spring-boot.version>3.4.0</spring-boot.version>
     <mybatis-plus.version>3.5.9</mybatis-plus.version>
     <jjwt.version>0.12.6</jjwt.version>
+    <aliyun-sms.version>4.5.1</aliyun-sms.version>
   </properties>
 
   <dependencyManagement>
@@ -91,6 +92,12 @@
     </dependency>
 
     <dependency>
+      <groupId>com.aliyun</groupId>
+      <artifactId>dysmsapi20170525</artifactId>
+      <version>${aliyun-sms.version}</version>
+    </dependency>
+
+    <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <optional>true</optional>
@@ -99,6 +106,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -118,6 +130,7 @@
           <source>${java.version}</source>
           <target>${java.version}</target>
           <encoding>${project.build.sourceEncoding}</encoding>
+          <parameters>true</parameters>
         </configuration>
       </plugin>
     </plugins>

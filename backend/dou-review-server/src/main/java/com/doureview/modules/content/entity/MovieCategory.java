@@ -15,4 +15,7 @@ public class MovieCategory {
 
     @TableField("category_name")
     private String categoryName;
+
+    @TableField("is_deleted")
+    private Integer isDeleted;
 }

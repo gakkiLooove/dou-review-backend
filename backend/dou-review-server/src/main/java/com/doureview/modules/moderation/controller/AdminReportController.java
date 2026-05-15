@@ -31,7 +31,7 @@ public class AdminReportController {
     }
 
     @PutMapping("/{reportId}/decision")
-    public Result<Void> decideReport(@PathVariable Long reportId, @Valid @RequestBody DecideReportDTO dto) {
+    public Result<Void> decideReport(@PathVariable("reportId") Long reportId, @Valid @RequestBody DecideReportDTO dto) {
         moderationService.decideReport(reportId, dto);
         return Result.success(null);
     }

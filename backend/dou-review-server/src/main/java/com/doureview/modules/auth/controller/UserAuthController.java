@@ -4,12 +4,16 @@ import com.doureview.common.api.Result;
 import com.doureview.modules.auth.dto.LoginDTO;
 import com.doureview.modules.auth.dto.RefreshTokenDTO;
 import com.doureview.modules.auth.dto.RegisterDTO;
+import com.doureview.modules.auth.dto.SendSmsCodeDTO;
+import com.doureview.modules.auth.dto.SmsLoginDTO;
+import com.doureview.modules.auth.dto.UpdateProfileDTO;
 import com.doureview.modules.auth.service.AuthService;
 import com.doureview.modules.auth.vo.AuthTokenVO;
 import com.doureview.modules.auth.vo.UserInfoVO;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +31,17 @@ public class UserAuthController {
     @PostMapping("/login")
     public Result<AuthTokenVO> login(@Valid @RequestBody LoginDTO dto) {
         return Result.success(authService.login(dto));
+    }
+
+    @PostMapping("/sms-code")
+    public Result<Void> sendSmsCode(@Valid @RequestBody SendSmsCodeDTO dto) {
+        authService.sendSmsCode(dto);
+        return Result.success(null);
+    }
+
+    @PostMapping("/sms-login")
+    public Result<AuthTokenVO> smsLogin(@Valid @RequestBody SmsLoginDTO dto) {
+        return Result.success(authService.smsLogin(dto));
     }
 
     @PostMapping("/register")
@@ -48,5 +63,10 @@ public class UserAuthController {
     @GetMapping("/me")
     public Result<UserInfoVO> currentUser() {
         return Result.success(authService.currentUser());
+    }
+
+    @PutMapping("/profile")
+    public Result<UserInfoVO> updateProfile(@Valid @RequestBody UpdateProfileDTO dto) {
+        return Result.success(authService.updateProfile(dto));
     }
 }

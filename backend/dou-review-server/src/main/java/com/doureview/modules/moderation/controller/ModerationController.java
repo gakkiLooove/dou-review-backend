@@ -31,7 +31,7 @@ public class ModerationController {
     }
 
     @PutMapping("/{reviewId}/moderate")
-    public Result<Void> moderate(@PathVariable Long reviewId, @Valid @RequestBody ModerateReviewDTO dto) {
+    public Result<Void> moderate(@PathVariable("reviewId") Long reviewId, @Valid @RequestBody ModerateReviewDTO dto) {
         reviewService.moderateReview(reviewId, dto);
         return Result.success(null);
     }

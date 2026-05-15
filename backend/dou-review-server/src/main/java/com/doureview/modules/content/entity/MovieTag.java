@@ -15,4 +15,7 @@ public class MovieTag {
 
     @TableField("tag_name")
     private String tagName;
+
+    @TableField("is_deleted")
+    private Integer isDeleted;
 }
