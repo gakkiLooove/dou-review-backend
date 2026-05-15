@@ -6,24 +6,20 @@
         <span>梦境控制室</span>
       </div>
       <el-menu :default-active="activePath" router>
-        <el-menu-item index="/dashboard">仪表盘</el-menu-item>
-        <el-menu-item index="/users">用户管理</el-menu-item>
-        <el-menu-item index="/movies">内容管理</el-menu-item>
-        <el-menu-item index="/reviews">影评管理</el-menu-item>
-        <el-menu-item index="/reports">举报中心</el-menu-item>
-        <el-menu-item index="/permissions">权限中心</el-menu-item>
-        <el-menu-item index="/configs">配置中心</el-menu-item>
-        <el-menu-item index="/logs">日志审计</el-menu-item>
+        <el-menu-item v-for="item in visibleMenus" :key="item.path" :index="item.path">
+          {{ item.label }}
+        </el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>
       <el-header class="header">
-        <div>
+        <div class="header-title">
           <strong>放映后台</strong>
           <span>调度梦境、情绪潮汐与异常信号</span>
         </div>
         <div class="header-actions">
-          <el-tag type="success">{{ authStore.userInfo?.nickname || '梦境在线' }}</el-tag>
+          <el-tag type="success" effect="dark">{{ displayName }}</el-tag>
+          <el-tag effect="plain">{{ roleDisplay }}</el-tag>
           <button class="logout-btn" type="button" @click="logout">退出控制室</button>
         </div>
       </el-header>
@@ -37,18 +33,35 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ElMessage } from 'element-plus';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { redirectToUnifiedLogin } from '@/utils/authRedirect';
+import { canAccessAdminPath, roleLabel } from '@/utils/roles';
 
 const route = useRoute();
-const router = useRouter();
 const authStore = useAuthStore();
 const activePath = computed(() => route.path);
+const menuItems = [
+  { path: '/dashboard', label: '仪表盘' },
+  { path: '/users', label: '用户管理' },
+  { path: '/movies', label: '内容管理' },
+  { path: '/reviews', label: '影评管理' },
+  { path: '/reports', label: '举报中心' },
+  { path: '/permissions', label: '权限中心' },
+  { path: '/configs', label: '配置中心' },
+  { path: '/logs', label: '日志审计' }
+];
+const visibleMenus = computed(() => menuItems.filter((item) => canAccessAdminPath(authStore.primaryRole, item.path)));
+const displayName = computed(() => {
+  const user = authStore.userInfo;
+  return user?.nickname?.trim() || user?.mobile || roleLabel(authStore.primaryRole);
+});
+const roleDisplay = computed(() => roleLabel(authStore.primaryRole));
 
 const logout = async () => {
   authStore.clearSession();
   ElMessage.success('已退出控制室');
-  await router.push('/login');
+  redirectToUnifiedLogin();
 };
 </script>
 
@@ -91,7 +104,7 @@ const logout = async () => {
   border-bottom: 1px solid rgba(125,211,252,0.18);
   backdrop-filter: blur(16px);
 }
-.header span {
+.header-title span {
   margin-left: 12px;
   color: rgba(234,244,255,0.56);
   font-size: 13px;
@@ -138,7 +151,7 @@ const logout = async () => {
   }
 
   .title span:last-child,
-    .header > div:first-child span {
+    .header-title span {
     display: none;
   }
 

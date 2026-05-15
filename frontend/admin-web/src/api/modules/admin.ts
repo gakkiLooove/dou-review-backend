@@ -53,3 +53,5 @@ export const querySensitiveWordsApi = () =>
 
 export const queryOperationLogsApi = (params: Record<string, unknown> = {}) =>
   http.get<Result<PageVO<OperationLogVO>>>('/admin/logs/operations', { params });
+
+export const reindexSearchApi = () => http.post<Result<null>>('/admin/search/reindex');

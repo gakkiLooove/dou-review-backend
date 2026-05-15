@@ -6,7 +6,15 @@
         <h1>梦境走廊</h1>
         <p>每个筛选条件都是一扇门。推开它，找到今晚真正想进入的放映间。</p>
       </div>
-      <el-input v-model="keyword" size="large" placeholder="说出一段电影、导演或梦境关键词" clearable />
+      <div class="search-stack">
+        <div class="search-line">
+          <el-input v-model="keyword" size="large" placeholder="说出一段电影、导演或梦境关键词" clearable @keyup.enter="commitSearch(keyword)" />
+          <el-button type="primary" size="large" @click="commitSearch(keyword)">搜索</el-button>
+        </div>
+        <div class="hint-row">
+          <button v-for="item in suggestionKeywords" :key="item" @click="commitSearch(item)">{{ item }}</button>
+        </div>
+      </div>
     </section>
 
     <section class="door-panel dream-panel">
@@ -54,6 +62,9 @@
       <aside class="side-map dream-panel">
         <h3>墙上的涂鸦</h3>
         <button v-for="item in hotKeywords" :key="item" @click="keyword = item">{{ item }}</button>
+        <h3>最近走过</h3>
+        <button v-for="item in searchHistory" :key="item" @click="commitSearch(item)">{{ item }}</button>
+        <button v-if="searchHistory.length" class="clear-button" @click="clearSearchHistory">清空记录</button>
         <h3>隐藏门牌</h3>
         <button v-for="item in recommendedTags" :key="item" @click="genre = item">{{ item }}</button>
       </aside>
@@ -62,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { queryMoviesApi } from '@/api/modules/movie';
 import { searchApi } from '@/api/modules/search';
@@ -87,6 +98,9 @@ const ratingRange = ref<[number, number]>([7, 10]);
 const selectedEmotions = ref<string[]>([]);
 const movieRows = ref<MovieListItemVO[]>([]);
 const searchRows = ref<SearchResultVO[]>([]);
+const searchHistory = ref<string[]>([]);
+const SEARCH_HISTORY_KEY = 'dou-review-search-history';
+let searchTimer: number | undefined;
 
 const genres = ['科幻', '悬疑', '剧情', '动画', '爱情', '音乐', '家庭'];
 const years = [2026, 2025, 2024, 2019, 2014, 2010, 2001];
@@ -134,6 +148,14 @@ const filteredMovies = computed<SearchCard[]>(() => {
       meta: `${movieGenres(movie).join(' / ')} · ${movieYear(movie)} · ★ ${movie.score ?? 0}`
     }));
 });
+const suggestionKeywords = computed(() => {
+  const source = [...searchHistory.value, ...hotKeywords, ...genres, ...recommendedTags];
+  const deduped = Array.from(new Set(source));
+  const current = keyword.value.trim();
+  return deduped
+    .filter((item) => item !== current && (!current || item.includes(current) || current.includes(item)))
+    .slice(0, 8);
+});
 
 const toggleEmotion = (label: string) => {
   const index = selectedEmotions.value.indexOf(label);
@@ -150,17 +172,64 @@ const loadMovies = async () => {
 };
 
 const doSearch = async () => {
-  if (!keyword.value) {
+  const current = keyword.value.trim();
+  if (!current) {
     searchRows.value = [];
     return;
   }
-  const res = await searchApi({ keyword: keyword.value, pageSize: 20 });
+  saveSearchHistory(current);
+  const res = await searchApi({ keyword: current, pageSize: 20 });
   searchRows.value = res.data.code === 0 && res.data.data ? res.data.data : [];
 };
 
+const commitSearch = (value: string) => {
+  const next = value.trim();
+  if (!next) return;
+  keyword.value = next;
+  saveSearchHistory(next);
+  void doSearch();
+};
+
+const loadSearchHistory = () => {
+  try {
+    const raw = localStorage.getItem(SEARCH_HISTORY_KEY);
+    const rows = raw ? JSON.parse(raw) as string[] : [];
+    searchHistory.value = Array.isArray(rows) ? rows.slice(0, 8) : [];
+  } catch (error) {
+    console.warn('Failed to load search history', error);
+    searchHistory.value = [];
+  }
+};
+
+const saveSearchHistory = (value: string) => {
+  const next = [value, ...searchHistory.value.filter((item) => item !== value)].slice(0, 8);
+  searchHistory.value = next;
+  localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next));
+};
+
+const clearSearchHistory = () => {
+  searchHistory.value = [];
+  localStorage.removeItem(SEARCH_HISTORY_KEY);
+};
+
 watch([genre], loadMovies);
-watch(keyword, doSearch);
-onMounted(loadMovies);
+watch(keyword, () => {
+  if (searchTimer) {
+    window.clearTimeout(searchTimer);
+  }
+  searchTimer = window.setTimeout(() => {
+    void doSearch();
+  }, 260);
+});
+onMounted(() => {
+  loadSearchHistory();
+  void loadMovies();
+});
+onBeforeUnmount(() => {
+  if (searchTimer) {
+    window.clearTimeout(searchTimer);
+  }
+});
 </script>
 
 <style scoped>
@@ -200,6 +269,32 @@ onMounted(loadMovies);
   max-width: 640px;
   color: rgba(248,251,255,0.72);
   line-height: 1.8;
+}
+
+.search-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.search-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hint-row button {
+  border: 1px solid rgba(125,211,252,0.28);
+  border-radius: 999px;
+  padding: 8px 12px;
+  color: #cffafe;
+  background: rgba(125,211,252,0.08);
+  cursor: pointer;
 }
 
 .door-panel {
@@ -318,7 +413,11 @@ onMounted(loadMovies);
 }
 
 .side-map h3 {
-  margin: 0 0 12px;
+  margin: 18px 0 12px;
+}
+
+.side-map h3:first-child {
+  margin-top: 0;
 }
 
 .side-map button {
@@ -330,6 +429,13 @@ onMounted(loadMovies);
   color: #fef3c7;
   background: rgba(253,230,138,0.08);
   cursor: pointer;
+}
+
+.side-map .clear-button {
+  border-style: solid;
+  color: #fecaca;
+  border-color: rgba(248,113,113,0.44);
+  background: rgba(248,113,113,0.08);
 }
 
 .empty-dream {

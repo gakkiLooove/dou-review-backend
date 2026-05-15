@@ -1,5 +1,6 @@
 <template>
   <div class="dream-editor page-shell">
+    <PageBackButton label="返回上一层" :fallback="editorFallback" />
     <section class="workbench dream-panel">
       <div class="bench-title">
         <span class="kicker">DREAM MAKER DESK</span>
@@ -93,6 +94,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
+import PageBackButton from '@/components/PageBackButton.vue';
 import { queryMoviesApi } from '@/api/modules/movie';
 import { createReviewApi } from '@/api/modules/review';
 import type { MovieListItemVO } from '@/api/types';
@@ -111,10 +113,20 @@ interface MovieOption {
   year: string;
   rating: number;
 }
+interface StoredReviewEntry {
+  reviewId: number;
+  movieId: number;
+  movieTitle: string;
+  title: string;
+  rating: number;
+  status: string;
+  createdAt: string;
+}
 
 const route = useRoute();
 const router = useRouter();
 const movieRows = ref<MovieListItemVO[]>([]);
+const RECENT_REVIEWS_KEY = 'dou-review-user-recent-reviews';
 const emotionOptions: EmotionOption[] = [
   { key: 'heal', label: '治愈', tone: '#3fbf8f' },
   { key: 'burn', label: '热血', tone: '#f25f4c' },
@@ -143,6 +155,7 @@ const movies = computed<MovieOption[]>(() => (movieRows.value.length ? movieRows
   rating: movie.score ?? 0
 })));
 const selectedMovie = computed(() => movies.value.find((movie) => movie.id === form.movieId) ?? movies.value[0]);
+const editorFallback = computed(() => (form.movieId ? `/movies/${form.movieId}` : '/movies'));
 const checks = computed(() => [
   { label: '标题像一张能被捡起的票', pass: form.title.length >= 8 },
   { label: '正文足够让人听见你的离场回声', pass: form.content.length >= 80 },
@@ -187,8 +200,28 @@ const submitReview = async () => {
     ElMessage.error(res.data.message || '投递失败');
     return;
   }
+  rememberSubmittedReview(res.data.data.reviewId);
   ElMessage.success('梦票已投递，等待后台审核');
   await router.push(`/reviews/${res.data.data.reviewId}`);
+};
+
+const rememberSubmittedReview = (reviewId: number) => {
+  try {
+    const raw = localStorage.getItem(RECENT_REVIEWS_KEY);
+    const rows = raw ? JSON.parse(raw) as StoredReviewEntry[] : [];
+    const next: StoredReviewEntry = {
+      reviewId,
+      movieId: form.movieId,
+      movieTitle: selectedMovie.value.title,
+      title: form.title || selectedMovie.value.title,
+      rating: form.rating,
+      status: '待审核',
+      createdAt: new Date().toISOString()
+    };
+    localStorage.setItem(RECENT_REVIEWS_KEY, JSON.stringify([next, ...rows.filter((item) => item.reviewId !== reviewId)].slice(0, 8)));
+  } catch (error) {
+    console.warn('Failed to persist recent review', error);
+  }
 };
 
 onMounted(async () => {

@@ -40,6 +40,13 @@ export const useAuthStore = defineStore('auth', {
       this.refreshToken = authData.refreshToken;
       this.expiresAt = Date.now() + authData.expiresIn * 1000;
       this.userInfo = authData.userInfo;
+      this.persist();
+    },
+    setUserInfo(userInfo: UserInfo | null) {
+      this.userInfo = userInfo;
+      this.persist();
+    },
+    persist() {
       localStorage.setItem(
         'dou-review-user-auth',
         JSON.stringify({
@@ -49,27 +56,6 @@ export const useAuthStore = defineStore('auth', {
           userInfo: this.userInfo
         })
       );
-    },
-    setDemoSession(roleCode: 'USER' | 'ADMIN_CONTENT' | 'ADMIN_SUPER' = 'USER') {
-      const demoMap = {
-        USER: { userId: 1, mobile: '13800000000', nickname: '梦境观众' },
-        ADMIN_CONTENT: { userId: 2, mobile: '13800000001', nickname: '内容管理员' },
-        ADMIN_SUPER: { userId: 3, mobile: '13800000002', nickname: '超级管理员' }
-      };
-      const user = demoMap[roleCode];
-      this.setSession({
-        accessToken: `demo-${roleCode.toLowerCase()}-access-token`,
-        refreshToken: `demo-${roleCode.toLowerCase()}-refresh-token`,
-        expiresIn: 60 * 60 * 24,
-        userId: user.userId,
-        roleCode,
-        userInfo: {
-          userId: user.userId,
-          mobile: user.mobile,
-          nickname: user.nickname,
-          roleCode
-        }
-      });
     },
     clearSession() {
       this.accessToken = '';

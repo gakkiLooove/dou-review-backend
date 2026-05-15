@@ -1,5 +1,6 @@
 <template>
   <div class="screen-room page-shell">
+    <PageBackButton label="返回电影列表" fallback="/movies" />
     <section class="projection-room dream-panel">
       <div class="beam" />
       <div class="screen-card">
@@ -94,6 +95,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import BaseChart from '@/components/BaseChart.vue';
+import PageBackButton from '@/components/PageBackButton.vue';
 import { queryMoviesApi, getMovieDetailApi, queryMovieReviewsApi } from '@/api/modules/movie';
 import type { MovieDetailVO, MovieListItemVO, ReviewListItemVO } from '@/api/types';
 import { fallbackMovie, movieEmotionLabel, movieGenres, movieYear, posterForMovie } from '@/utils/moviePresentation';

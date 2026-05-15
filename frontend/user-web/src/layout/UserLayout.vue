@@ -5,15 +5,17 @@
         <span class="brand-mark">DR</span>
         <span>梦境影院</span>
       </RouterLink>
-      <el-menu class="nav" mode="horizontal" :default-active="activePath" router>
+      <el-menu class="nav" mode="horizontal" :default-active="activePath" :ellipsis="false" router>
         <el-menu-item index="/">首页</el-menu-item>
         <el-menu-item index="/movies">电影</el-menu-item>
         <el-menu-item index="/search">搜索</el-menu-item>
         <el-menu-item index="/messages">消息</el-menu-item>
-        <el-menu-item index="/profile">我的</el-menu-item>
       </el-menu>
       <div class="header-actions">
-        <span class="viewer-name">{{ authStore.userInfo?.nickname || '梦境观众' }}</span>
+        <RouterLink to="/profile" class="profile-entry">
+          <span class="viewer-name">{{ authStore.userInfo?.nickname || '梦境观众' }}</span>
+          <span class="profile-label">我的</span>
+        </RouterLink>
         <el-button class="write-btn" type="primary" @click="$router.push('/reviews/new')">造梦</el-button>
         <button class="logout-btn" type="button" @click="logout">离场</button>
       </div>
@@ -32,7 +34,13 @@ import { logoutApi } from '@/api/modules/auth';
 import { useAuthStore } from '@/stores/auth';
 
 const route = useRoute();
-const activePath = computed(() => route.path);
+const activePath = computed(() => {
+  if (route.path === '/') return '/';
+  if (route.path.startsWith('/movies')) return '/movies';
+  if (route.path.startsWith('/search')) return '/search';
+  if (route.path.startsWith('/messages')) return '/messages';
+  return '';
+});
 const authStore = useAuthStore();
 
 const logout = async () => {
@@ -89,10 +97,17 @@ const logout = async () => {
 }
 .nav {
   flex: 0 1 auto;
+  max-width: min(520px, 44vw);
+  overflow-x: auto;
   border-bottom: 0;
   background: transparent;
+  scrollbar-width: none;
+}
+.nav::-webkit-scrollbar {
+  display: none;
 }
 .nav :deep(.el-menu-item) {
+  flex: 0 0 auto;
   color: rgba(248, 251, 255, 0.7);
   border-bottom: 0;
 }
@@ -113,13 +128,33 @@ const logout = async () => {
   gap: 10px;
   margin-left: auto;
 }
+.profile-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 7px 10px;
+  color: rgba(248, 251, 255, 0.78);
+  background: rgba(255, 255, 255, 0.07);
+}
+.profile-entry:hover {
+  color: #fff;
+  border-color: rgba(125, 211, 252, 0.42);
+  background: rgba(125, 211, 252, 0.12);
+}
 .viewer-name {
   max-width: 120px;
   overflow: hidden;
-  color: rgba(248, 251, 255, 0.72);
+  color: inherit;
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.profile-label {
+  color: #cffafe;
+  font-size: 13px;
+  font-weight: 900;
 }
 .logout-btn {
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -151,6 +186,7 @@ const logout = async () => {
   .nav {
     order: 3;
     width: 100%;
+    max-width: 100%;
   }
 }
 </style>

@@ -35,7 +35,9 @@ export const useAuthStore = defineStore('admin-auth', {
   },
   actions: {
     hydrate() {
-      this.consumeHandoff();
+      if (this.consumeHandoff()) {
+        return;
+      }
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         return;
@@ -60,11 +62,12 @@ export const useAuthStore = defineStore('admin-auth', {
     consumeHandoff() {
       const raw = readCookie(HANDOFF_COOKIE);
       if (!raw) {
-        return;
+        return false;
       }
       try {
         const parsed = JSON.parse(decodeURIComponent(raw)) as AuthTokenVO;
         this.setSessionFromAuth(parsed);
+        return true;
       } finally {
         clearCookie(HANDOFF_COOKIE);
       }
@@ -86,31 +89,6 @@ export const useAuthStore = defineStore('admin-auth', {
         })
       );
     },
-    setSession(token: string, roleCodes: string[]) {
-      this.accessToken = token;
-      this.refreshToken = '';
-      this.expiresAt = Date.now() + 60 * 60 * 24 * 1000;
-      this.roleCodes = roleCodes;
-      this.userInfo = {
-        userId: 0,
-        mobile: '',
-        nickname: roleCodes.includes('ADMIN_CONTENT') ? '内容管理员' : '超级管理员',
-        roleCode: roleCodes[0] ?? 'ADMIN_SUPER'
-      };
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          accessToken: this.accessToken,
-          refreshToken: this.refreshToken,
-          expiresAt: this.expiresAt,
-          roleCodes: this.roleCodes,
-          userInfo: this.userInfo
-        })
-      );
-    },
-    setDemoSession(roleCode: 'ADMIN_CONTENT' | 'ADMIN_SUPER' = 'ADMIN_SUPER') {
-      this.setSession(`demo-${roleCode.toLowerCase()}-token`, [roleCode]);
-    },
     clearSession() {
       this.accessToken = '';
       this.refreshToken = '';
@@ -118,6 +96,7 @@ export const useAuthStore = defineStore('admin-auth', {
       this.roleCodes = [];
       this.userInfo = null;
       localStorage.removeItem(STORAGE_KEY);
+      clearCookie(HANDOFF_COOKIE);
     }
   }
 });

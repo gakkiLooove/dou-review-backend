@@ -1,5 +1,6 @@
 <template>
   <div class="review-detail page-shell">
+    <PageBackButton label="返回上一层" fallback="/movies" />
     <section class="dream-panel detail-card">
       <el-skeleton v-if="loading" :rows="8" animated />
       <template v-else-if="review">
@@ -59,10 +60,19 @@
 import { onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
+import PageBackButton from '@/components/PageBackButton.vue';
 import { createCommentApi, getReviewDetailApi, queryCommentsApi } from '@/api/modules/review';
 import { favoriteReviewApi, likeReviewApi } from '@/api/modules/interaction';
 import { createReportApi } from '@/api/modules/report';
 import type { CommentVO, ReviewDetailVO } from '@/api/types';
+
+interface StoredInteractionEntry {
+  reviewId: number;
+  movieId: number;
+  title: string;
+  action: 'like' | 'favorite';
+  createdAt: string;
+}
 
 const route = useRoute();
 const review = ref<ReviewDetailVO | null>(null);
@@ -71,6 +81,7 @@ const loading = ref(false);
 const commentContent = ref('');
 const reportVisible = ref(false);
 const reportReason = ref('');
+const INTERACTIONS_KEY = 'dou-review-user-interactions';
 
 const statusText = (status: number) => {
   if (status === 1) return '已发布';
@@ -97,6 +108,7 @@ const like = async () => {
   if (!review.value) return;
   const res = await likeReviewApi(review.value.reviewId);
   if (res.data.code === 0) {
+    rememberInteraction('like');
     ElMessage.success('已点赞');
     await loadDetail();
   }
@@ -106,8 +118,30 @@ const favorite = async () => {
   if (!review.value) return;
   const res = await favoriteReviewApi(review.value.reviewId);
   if (res.data.code === 0) {
+    rememberInteraction('favorite');
     ElMessage.success('已收藏');
     await loadDetail();
+  }
+};
+
+const rememberInteraction = (action: StoredInteractionEntry['action']) => {
+  if (!review.value) return;
+  try {
+    const raw = localStorage.getItem(INTERACTIONS_KEY);
+    const rows = raw ? JSON.parse(raw) as StoredInteractionEntry[] : [];
+    const next: StoredInteractionEntry = {
+      reviewId: review.value.reviewId,
+      movieId: review.value.movieId,
+      title: review.value.movieTitle || '影评详情',
+      action,
+      createdAt: new Date().toISOString()
+    };
+    localStorage.setItem(
+      INTERACTIONS_KEY,
+      JSON.stringify([next, ...rows.filter((item) => !(item.reviewId === next.reviewId && item.action === action))].slice(0, 12))
+    );
+  } catch (error) {
+    console.warn('Failed to persist interaction', error);
   }
 };
 

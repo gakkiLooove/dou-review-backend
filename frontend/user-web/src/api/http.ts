@@ -15,6 +15,14 @@ const plainHttp = axios.create({
 
 let refreshPromise: Promise<AuthTokenVO | null> | null = null;
 
+function redirectToLogin(): void {
+  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const target = currentPath && !currentPath.startsWith('/login') && !currentPath.startsWith('/register')
+    ? `/login?redirect=${encodeURIComponent(currentPath)}`
+    : '/login';
+  window.location.href = target;
+}
+
 http.interceptors.request.use((config) => {
   const authStore = useAuthStore();
   if (authStore.accessToken) {
@@ -37,7 +45,7 @@ http.interceptors.response.use(
     }
     if (!authStore.refreshToken) {
       authStore.clearSession();
-      window.location.href = '/login';
+      redirectToLogin();
       return Promise.reject(error);
     }
 
@@ -62,7 +70,7 @@ http.interceptors.response.use(
     const refreshed = await refreshPromise;
     if (!refreshed) {
       authStore.clearSession();
-      window.location.href = '/login';
+      redirectToLogin();
       return Promise.reject(error);
     }
 

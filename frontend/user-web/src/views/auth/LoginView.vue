@@ -16,24 +16,46 @@
       <h1>星门登录</h1>
       <p>观众进入梦境影院，审核员与管理员进入放映后台。</p>
 
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="auth-form">
-        <el-form-item label="手机号" prop="mobile">
-          <el-input v-model="form.mobile" maxlength="11" placeholder="13800000000 / 13800000001 / 13800000002" />
-        </el-form-item>
-        <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" type="password" show-password placeholder="演示密码：Demo123456" />
-        </el-form-item>
-        <button type="button" class="login-beam" :disabled="loading" @click="submit">
-          {{ loading ? '星门校验中...' : '穿过星门' }}
+      <div class="login-mode-switch" role="tablist" aria-label="登录方式">
+        <button
+          type="button"
+          :class="{ active: loginMode === 'password' }"
+          role="tab"
+          :aria-selected="loginMode === 'password'"
+          @click="setLoginMode('password')"
+        >
+          密码登录
         </button>
-      </el-form>
-
-      <div class="demo-identities">
-        <button v-for="identity in demoIdentities" :key="identity.roleCode" type="button" @click="demoLogin(identity.roleCode)">
-          <span>{{ identity.name }}</span>
-          <strong>{{ identity.target }}</strong>
+        <button
+          type="button"
+          :class="{ active: loginMode === 'sms' }"
+          role="tab"
+          :aria-selected="loginMode === 'sms'"
+          @click="setLoginMode('sms')"
+        >
+          验证码登录
         </button>
       </div>
+
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="auth-form">
+        <el-form-item label="手机号" prop="mobile">
+          <el-input v-model="form.mobile" maxlength="11" placeholder="请输入手机号" />
+        </el-form-item>
+        <el-form-item v-if="loginMode === 'password'" label="密码" prop="password">
+          <el-input v-model="form.password" type="password" show-password placeholder="请输入登录密码" />
+        </el-form-item>
+        <el-form-item v-else label="验证码" prop="code">
+          <div class="sms-row">
+            <el-input v-model="form.code" maxlength="6" placeholder="请输入短信验证码" />
+            <el-button :disabled="smsCountdown > 0 || smsSending" @click="sendCode">
+              {{ smsCountdown > 0 ? `${smsCountdown}s` : '获取验证码' }}
+            </el-button>
+          </div>
+        </el-form-item>
+        <button type="button" class="login-beam" :disabled="loading" @click="submit">
+          {{ loading ? '星门校验中...' : loginMode === 'password' ? '穿过星门' : '验证码登录' }}
+        </button>
+      </el-form>
 
       <div class="auth-links">
         <RouterLink to="/register">还没有梦票？去领取</RouterLink>
@@ -43,63 +65,83 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { FormInstance, FormRules } from 'element-plus';
 import { ElMessage } from 'element-plus';
-import { loginApi } from '@/api/modules/auth';
+import { loginApi, sendSmsCodeApi, smsLoginApi } from '@/api/modules/auth';
 import { redirectByRole } from '@/utils/authRedirect';
 
-type DemoRole = 'USER' | 'ADMIN_CONTENT' | 'ADMIN_SUPER';
-
 const loading = ref(false);
+const smsSending = ref(false);
+const smsCountdown = ref(0);
+const loginMode = ref<'password' | 'sms'>('password');
 const formRef = ref<FormInstance>();
 const form = reactive({
   mobile: '',
-  password: ''
+  password: '',
+  code: ''
 });
-const demoIdentities: Array<{ roleCode: DemoRole; name: string; target: string }> = [
-  { roleCode: 'USER', name: '普通观众', target: '梦境影院' },
-  { roleCode: 'ADMIN_CONTENT', name: '内容管理员', target: '异常梦境处理台' },
-  { roleCode: 'ADMIN_SUPER', name: '超级管理员', target: '梦境控制室' }
-];
-const demoAccountMap: Record<DemoRole, { mobile: string; password: string }> = {
-  USER: { mobile: '13800000000', password: 'Demo123456' },
-  ADMIN_CONTENT: { mobile: '13800000001', password: 'Demo123456' },
-  ADMIN_SUPER: { mobile: '13800000002', password: 'Demo123456' }
-};
-const rules: FormRules<typeof form> = {
+const rules = computed<FormRules<typeof form>>(() => ({
   mobile: [{ required: true, pattern: /^1\d{10}$/, message: '请输入有效手机号', trigger: 'blur' }],
-  password: [{ required: true, min: 8, message: '密码至少8位', trigger: 'blur' }]
+  password: loginMode.value === 'password' ? [{ required: true, min: 8, message: '密码至少8位', trigger: 'blur' }] : [],
+  code: loginMode.value === 'sms' ? [{ required: true, len: 6, message: '请输入6位验证码', trigger: 'blur' }] : []
+}));
+
+let smsTimer: number | undefined;
+
+const setLoginMode = (mode: 'password' | 'sms') => {
+  loginMode.value = mode;
+  formRef.value?.clearValidate();
+};
+
+const startCountdown = () => {
+  smsCountdown.value = 60;
+  window.clearInterval(smsTimer);
+  smsTimer = window.setInterval(() => {
+    smsCountdown.value -= 1;
+    if (smsCountdown.value <= 0) {
+      window.clearInterval(smsTimer);
+    }
+  }, 1000);
+};
+
+const sendCode = async () => {
+  if (!/^1\d{10}$/.test(form.mobile)) {
+    ElMessage.warning('请先输入有效手机号');
+    return;
+  }
+  smsSending.value = true;
+  try {
+    const res = await sendSmsCodeApi({ mobile: form.mobile, scene: 'LOGIN' });
+    if (res.data.code !== 0) {
+      ElMessage.error(res.data.message || '验证码发送失败');
+      return;
+    }
+    ElMessage.success('验证码已发送');
+    startCountdown();
+  } finally {
+    smsSending.value = false;
+  }
 };
 
 const submit = async () => {
   if (!formRef.value) return;
-  await formRef.value.validate();
+  const valid = await formRef.value.validate().catch(() => false);
+  if (!valid) return;
   loading.value = true;
   try {
-    const res = await loginApi(form);
+    const res = loginMode.value === 'password'
+      ? await loginApi({ mobile: form.mobile, password: form.password })
+      : await smsLoginApi({ mobile: form.mobile, code: form.code });
     if (res.data.code !== 0 || !res.data.data) {
       ElMessage.error(res.data.message || '登录失败');
       return;
     }
     ElMessage.success('星门已打开');
     await redirectByRole(res.data.data);
-  } finally {
-    loading.value = false;
-  }
-};
-
-const demoLogin = async (roleCode: DemoRole) => {
-  loading.value = true;
-  try {
-    const res = await loginApi(demoAccountMap[roleCode]);
-    if (res.data.code !== 0 || !res.data.data) {
-      ElMessage.error(res.data.message || '演示账号登录失败，请确认后端和数据库已启动');
-      return;
-    }
-    ElMessage.success('已登录演示身份');
-    await redirectByRole(res.data.data);
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '登录请求失败，请确认后端服务已启动');
   } finally {
     loading.value = false;
   }
@@ -217,6 +259,45 @@ const demoLogin = async (roleCode: DemoRole) => {
   margin-top: 24px;
 }
 
+.login-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+  padding: 6px;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 18px;
+  background: rgba(255,255,255,0.08);
+}
+
+.login-mode-switch button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 13px;
+  color: rgba(248,251,255,0.78);
+  background: transparent;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.login-mode-switch button.active {
+  color: #090814;
+  background: linear-gradient(135deg, #7dd3fc, #f0abfc);
+  box-shadow: 0 10px 24px rgba(125,211,252,0.22);
+}
+
+.login-mode-switch button:not(.active):hover {
+  color: #fff;
+  background: rgba(255,255,255,0.1);
+}
+
+.sms-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  gap: 10px;
+  width: 100%;
+}
+
 .login-beam {
   width: 100%;
   border: 0;
@@ -232,33 +313,6 @@ const demoLogin = async (roleCode: DemoRole) => {
 .login-beam:disabled {
   cursor: not-allowed;
   opacity: 0.7;
-}
-
-.demo-identities {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.demo-identities button {
-  border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 18px;
-  padding: 14px 10px;
-  color: #fff;
-  background: rgba(255,255,255,0.08);
-  cursor: pointer;
-}
-
-.demo-identities span,
-.demo-identities strong {
-  display: block;
-}
-
-.demo-identities strong {
-  margin-top: 6px;
-  color: #fef3c7;
-  font-size: 12px;
 }
 
 .auth-links {
@@ -289,10 +343,6 @@ const demoLogin = async (roleCode: DemoRole) => {
 @media (max-width: 560px) {
   .stargate-auth {
     padding: 16px;
-  }
-
-  .demo-identities {
-    grid-template-columns: 1fr;
   }
 }
 </style>
