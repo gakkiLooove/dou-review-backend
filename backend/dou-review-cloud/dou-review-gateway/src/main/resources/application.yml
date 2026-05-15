@@ -1,0 +1,71 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: dou-review-gateway
+  config:
+    import:
+      - optional:nacos:${spring.application.name}.yml?refreshEnabled=true
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        file-extension: yml
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowed-origin-patterns: "*"
+                allowed-methods: "*"
+                allowed-headers: "*"
+                allow-credentials: true
+          routes:
+            - id: review-service-movie-reviews
+              uri: lb://dou-review-review-service
+              order: 0
+              predicates:
+                - Path=/api/v1/user/movies/*/reviews
+            - id: auth-service
+              uri: lb://dou-review-auth-service
+              order: 10
+              predicates:
+                - Path=/api/v1/user/auth/**
+            - id: content-service
+              uri: lb://dou-review-content-service
+              order: 20
+              predicates:
+                - Path=/api/v1/user/movies,/api/v1/user/movies/*,/api/v1/admin/movies,/api/v1/admin/movies/**
+            - id: review-service
+              uri: lb://dou-review-review-service
+              order: 30
+              predicates:
+                - Path=/api/v1/user/reviews,/api/v1/user/reviews/**,/api/v1/admin/reviews,/api/v1/admin/reviews/**
+            - id: interaction-service
+              uri: lb://dou-review-interaction-service
+              order: 40
+              predicates:
+                - Path=/api/v1/user/interactions/**,/api/v1/user/reports,/api/v1/user/reports/**
+            - id: monolith-fallback
+              uri: ${MONOLITH_FALLBACK_URI:http://127.0.0.1:8090}
+              order: 100
+              predicates:
+                - Path=/api/v1/**
+
+security:
+  jwt:
+    secret: ${SECURITY_JWT_SECRET:change-this-secret-key-change-this-secret-key}
+    access-expire-seconds: 1800
+    refresh-expire-seconds: 604800
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

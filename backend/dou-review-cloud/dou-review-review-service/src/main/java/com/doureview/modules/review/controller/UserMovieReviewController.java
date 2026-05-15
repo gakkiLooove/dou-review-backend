@@ -1,0 +1,29 @@
+package com.doureview.modules.review.controller;
+
+import com.doureview.common.api.PageVO;
+import com.doureview.common.api.Result;
+import com.doureview.modules.review.dto.ReviewQueryDTO;
+import com.doureview.modules.review.service.ReviewService;
+import com.doureview.modules.review.vo.ReviewListItemVO;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/user/movies")
+public class UserMovieReviewController {
+
+    private final ReviewService reviewService;
+
+    public UserMovieReviewController(ReviewService reviewService) {
+        this.reviewService = reviewService;
+    }
+
+    @GetMapping("/{movieId}/reviews")
+    public Result<PageVO<ReviewListItemVO>> queryMovieReviews(@PathVariable("movieId") Long movieId,
+                                                              @ModelAttribute ReviewQueryDTO dto) {
+        return Result.success(reviewService.queryMovieReviews(movieId, dto));
+    }
+}

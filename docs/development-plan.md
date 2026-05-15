@@ -6,9 +6,10 @@
 
 ## Phase B: Auth and Admin Foundation
 - JWT auth flow.
+- Mobile SMS verification code login/register.
 - RBAC + data scope.
 - Admin permission center and audit logs.
-- Current progress: role-code authorization, `/auth/me`, admin user list/status, dashboard metrics, operation log query are implemented.
+- Current progress: role-code authorization, `/auth/me`, mobile/password login, SMS code login/register, profile nickname update, admin user list/status, dashboard metrics, operation log query are implemented.
 
 ## Phase C: Content and Browse
 - Movie metadata management.
@@ -30,12 +31,34 @@
 - ES indexing/query.
 - Rule + collaborative recommendation.
 - Feedback loop.
-- Current progress: MySQL-backed search and rule-based high-score recommendation are implemented as the API-compatible first version.
+- Current progress: Elasticsearch-first search with MySQL fallback, RabbitMQ-driven index sync, Redis-cached recommendations, and behavior feedback are implemented.
 
 ## Phase G: Analytics and Demo Polish
 - Dashboard metrics and trends.
 - Performance optimization and observability polish.
+- Current progress: dashboard metrics, notification unread counts, movie details, review details, SMS codes and recommendation lists use Redis cache with fallback.
 
 ## Phase H: Integration and Delivery
 - End-to-end integration testing.
 - Deployment scripts and thesis evidence artifacts.
+- Current progress: backend test gate is stable with Mockito subclass mock maker, both frontend production builds pass, and demo-facing profile/search/config-center closure is implemented.
+
+## Phase I: Spring Cloud Distributed Upgrade
+- Goal: evolve the completed monolith into a Spring Cloud distributed graduation-design version while keeping the existing frontend and demo flows available.
+- Strategy: keep `backend/dou-review-server` as migration fallback and add `backend/dou-review-cloud` as the distributed target.
+- Stage 1 scope:
+  - Create Cloud parent project with Spring Boot `3.5.0`, Spring Cloud `2025.0.0`, and Spring Cloud Alibaba `2025.0.0.0`.
+  - Add `dou-review-common`, `dou-review-gateway`, `dou-review-auth-service`, and `dou-review-content-service`.
+  - Route login/register/SMS/auth profile APIs to auth-service.
+  - Route movie list/detail/admin movie APIs to content-service.
+  - Route unmigrated `/api/v1/**` APIs to the monolith fallback on `8090`.
+  - Register Gateway/auth/content in Nacos and keep shared `dou_review` database access for the first migration stage.
+- Stage 2 progress:
+  - Added `dou-review-review-service` on port `8083` and migrated review publish/detail, movie review list, comments, and admin review moderation routes.
+  - Added `dou-review-interaction-service` on port `8084` and migrated like, favorite, follow, and user report submission routes.
+  - Gateway now routes review and interaction APIs to Cloud services while keeping search, recommendation, notification, dashboard, permissions, logs, and remaining admin governance APIs on monolith fallback.
+  - Nacos service discovery now includes Gateway, auth-service, content-service, review-service, and interaction-service.
+- Next stages:
+  - Move search index rebuild and MQ index sync to search-service.
+  - Move recommendation cache and feedback logic to recommend-service.
+  - Move dashboard, user management, permissions, logs, and report handling to admin-service.

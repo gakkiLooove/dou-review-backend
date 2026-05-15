@@ -5,11 +5,56 @@
   - `frontend/user-web` (Vue3 + Vite + Element Plus + Pinia + Router + Axios)
   - `frontend/admin-web` (same stack, independent module)
 - Backend:
-  - `backend/dou-review-server` (Spring Boot monolith)
+  - `backend/dou-review-server` (Spring Boot monolith, migration fallback)
+  - `backend/dou-review-cloud` (Spring Cloud distributed target)
+    - `dou-review-common`
+    - `dou-review-gateway`
+    - `dou-review-auth-service`
+    - `dou-review-content-service`
+    - `dou-review-review-service`
+    - `dou-review-interaction-service`
 - Data and middleware:
-  - MySQL, Redis, RabbitMQ, Elasticsearch
+  - MySQL, Redis, RabbitMQ, Elasticsearch, Nacos
 
-## 2. Backend Layering
+## 2. Spring Cloud Stage 1 Architecture
+The first distributed upgrade keeps the existing frontend API paths unchanged. All browser traffic still uses `/api/v1/**`, but the entry point becomes Spring Cloud Gateway on port `8080`.
+
+```mermaid
+flowchart LR
+  UserWeb["frontend/user-web :5173"] --> Gateway["dou-review-gateway :8080"]
+  AdminWeb["frontend/admin-web :5174"] --> Gateway
+  Gateway --> Auth["dou-review-auth-service :8081"]
+  Gateway --> Content["dou-review-content-service :8082"]
+  Gateway --> Review["dou-review-review-service :8083"]
+  Gateway --> Interaction["dou-review-interaction-service :8084"]
+  Gateway --> Monolith["dou-review-server fallback :8090"]
+  Auth --> MySQL[("MySQL dou_review")]
+  Content --> MySQL
+  Review --> MySQL
+  Interaction --> MySQL
+  Auth --> Redis[("Redis")]
+  Content --> RabbitMQ[("RabbitMQ")]
+  Content --> Redis
+  Review --> RabbitMQ
+  Review --> Redis
+  Interaction --> RabbitMQ
+  Interaction --> Redis
+  Gateway --> Nacos[("Nacos :8848")]
+  Auth --> Nacos
+  Content --> Nacos
+  Review --> Nacos
+  Interaction --> Nacos
+```
+
+- `dou-review-gateway` validates JWT, handles CORS, returns unified `401/403`, injects `X-User-Id`, `X-Role-Code`, and `X-Request-Id`, and routes migrated APIs to Cloud services.
+- `dou-review-auth-service` owns login, register, SMS code login, refresh token, logout, `/auth/me`, and profile update.
+- `dou-review-content-service` owns user movie list/detail and admin movie CRUD/status operations.
+- `dou-review-review-service` owns review publish/detail, movie review list, comments, and admin review moderation.
+- `dou-review-interaction-service` owns like, favorite, follow, and user report submission.
+- Unmigrated `/api/v1/**` APIs are routed to the old monolith running on `8090`, so the demo remains available during migration.
+- Stage 1 uses the existing shared `dou_review` database. The service boundary is enforced in code and documentation first; schema splitting is deferred.
+
+## 3. Backend Layering
 - Controller: request/response only.
 - Service: core business logic and transaction orchestration.
 - Mapper: persistence via MyBatis-Plus.
@@ -17,7 +62,7 @@
 - VO: output model.
 - Result: unified response wrapper.
 
-## 3. Domain Boundary
+## 4. Domain Boundary
 - `content`: movie metadata lifecycle.
 - `review`: review write/read and state.
 - `interaction`: like/favorite/follow/comment behavior and events.
@@ -25,15 +70,29 @@
 - `recommendation`: recommendation result generation only.
 - `search`: ES indexing and retrieval facade.
 
-## 4. Core Data Flow
+## 5. Core Data Flow
 1. User behavior written to MySQL.
-2. Current backend milestone updates counters and notifications transactionally inside the monolith.
-3. Next middleware milestone will publish domain events to RabbitMQ.
-4. Consumers will update ES index and notification/read models.
-5. Redis will cache hot aggregates and recommendation read models.
-6. Recommendation pipeline starts with rule-based high-score candidates and can later add online re-ranking.
+2. The service publishes domain events after transaction commit through RabbitMQ.
+3. Consumers update Elasticsearch indexes and recommendation feedback records asynchronously.
+4. Redis caches hot aggregates, movie/review details, notification unread counts, SMS codes, and recommendation read models.
+5. Elasticsearch serves mixed movie/review search, with MySQL fallback when ES is unavailable.
+6. Recommendation combines movie score, hot behavior feedback, and Redis cached result sets.
 
-## 5. API Contract
+## 6. Middleware Responsibilities
+- Nacos:
+  - Service discovery for Gateway, auth-service, content-service, review-service, and interaction-service.
+  - Configuration center for later distributed environment overrides.
+- Redis:
+  - SMS verification codes and send cooldowns.
+  - Movie detail, review detail, admin dashboard metrics, notification unread counts, and recommendation lists.
+- RabbitMQ:
+  - Domain event delivery for movie changes, review lifecycle, comments, interactions, and reports.
+  - Consumers use Redis-based idempotency to avoid repeated side effects.
+- Elasticsearch:
+  - `dou_review_search` stores movie and approved review search documents.
+  - Admin can rebuild the index through `/api/v1/admin/search/reindex`.
+
+## 7. API Contract
 - Prefix: `/api/v1`
 - User side: `/api/v1/user/*`
 - Admin side: `/api/v1/admin/*`
@@ -43,3 +102,12 @@
   - `data`
   - `traceId`
   - `timestamp`
+
+## 8. Distributed Evidence Checklist
+- Nacos service list showing `dou-review-gateway`, `dou-review-auth-service`, `dou-review-content-service`, `dou-review-review-service`, and `dou-review-interaction-service`.
+  - API port: `8848`
+  - Console port in local Compose: `8849`
+- Gateway route configuration and startup logs.
+- Multi-service startup logs with ports `8080`, `8081`, `8082`, `8083`, and `8084`.
+- Gateway request headers showing `X-User-Id`, `X-Role-Code`, and `X-Request-Id` propagation.
+- RabbitMQ event queue, Redis keys, and Elasticsearch index screenshots from the retained monolith and later migrated services.

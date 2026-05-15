@@ -17,12 +17,47 @@
 }
 ```
 
-## 3. User-Side APIs
+## 3. Gateway Compatibility
+Spring Cloud Stage 1 keeps the public HTTP contract stable. The frontend continues to call `/api/v1/**`; Gateway performs routing without changing Axios `baseURL`.
+
+- Gateway entry: `http://127.0.0.1:8080`
+- Auth service: `dou-review-auth-service`, port `8081`
+- Content service: `dou-review-content-service`, port `8082`
+- Review service: `dou-review-review-service`, port `8083`
+- Interaction service: `dou-review-interaction-service`, port `8084`
+- Monolith fallback: `backend/dou-review-server`, port `8090`
+- Gateway injects trusted downstream headers after JWT validation:
+  - `X-User-Id`
+  - `X-Role-Code`
+  - `X-Request-Id`
+
+Stage 1 route ownership:
+- `POST /api/v1/user/auth/login` -> auth-service
+- `POST /api/v1/user/auth/register` -> auth-service
+- `POST /api/v1/user/auth/sms-code` -> auth-service
+- `POST /api/v1/user/auth/sms-login` -> auth-service
+- `POST /api/v1/user/auth/refresh` -> auth-service
+- `GET /api/v1/user/auth/me` -> auth-service
+- `GET /api/v1/user/movies` -> content-service
+- `GET /api/v1/user/movies/{movieId}` -> content-service
+- `GET/POST/PUT /api/v1/admin/movies/**` -> content-service
+- `GET /api/v1/user/movies/{movieId}/reviews` -> review-service
+- `POST /api/v1/user/reviews` -> review-service
+- `GET /api/v1/user/reviews/**` -> review-service
+- `GET/PUT /api/v1/admin/reviews/**` -> review-service
+- `POST/DELETE /api/v1/user/interactions/**` -> interaction-service
+- `POST /api/v1/user/reports` -> interaction-service
+- Unmigrated `/api/v1/**` APIs -> monolith fallback
+
+## 4. User-Side APIs
 - `POST /api/v1/user/auth/register`
 - `POST /api/v1/user/auth/login`
+- `POST /api/v1/user/auth/sms-code`
+- `POST /api/v1/user/auth/sms-login`
 - `POST /api/v1/user/auth/refresh`
 - `POST /api/v1/user/auth/logout`
 - `GET /api/v1/user/auth/me`
+- `PUT /api/v1/user/auth/profile`
 - `GET /api/v1/user/movies`
 - `GET /api/v1/user/movies/{id}`
 - `GET /api/v1/user/movies/{id}/reviews`
@@ -43,7 +78,7 @@
 - `GET /api/v1/user/notifications/unread-count`
 - `PUT /api/v1/user/notifications/{id}/read`
 
-## 4. Admin-Side APIs
+## 5. Admin-Side APIs
 - `GET /api/v1/admin/dashboard/metrics`
 - `GET /api/v1/admin/users`
 - `PUT /api/v1/admin/users/{id}/status`
@@ -61,8 +96,32 @@
 - `GET /api/v1/admin/config/sensitive-words`
 - `GET /api/v1/admin/logs/operations`
 - `GET /api/v1/admin/analytics/overview`
+- `POST /api/v1/admin/search/reindex`
 
-## 5. Status Conventions
+## 6. Status Conventions
 - Movie status: `1` published, `0` offline.
 - Review status: `0` pending, `1` approved, `2` rejected.
 - Report status: `0` pending, `1` accepted, `2` rejected.
+
+## 7. SMS Authentication
+- `POST /api/v1/user/auth/sms-code`
+  - Body: `{ "mobile": "13800000000", "scene": "LOGIN" }`
+  - `scene`: `LOGIN` or `REGISTER`.
+  - Verification codes are valid for 5 minutes and can be requested once per 60 seconds for the same mobile and scene.
+- `POST /api/v1/user/auth/sms-login`
+  - Body: `{ "mobile": "13800000000", "code": "123456" }`
+  - Existing users receive normal JWT tokens.
+  - New mobiles are registered as `USER` and can continue logging in by SMS code.
+- `POST /api/v1/user/auth/register`
+  - Body: `{ "mobile": "13800000000", "code": "123456", "nickname": "viewer", "password": "Demo123456" }`
+  - `password` is optional. If provided, it must be 8-32 characters and contain both letters and digits.
+- `PUT /api/v1/user/auth/profile`
+  - Body: `{ "nickname": "new_name" }`
+  - Updates the current logged-in user's display name.
+
+## 8. Search Operations
+- `GET /api/v1/user/search`
+  - Uses Elasticsearch first and falls back to MySQL when Elasticsearch is unavailable.
+- `POST /api/v1/admin/search/reindex`
+  - Rebuilds movie and approved review documents into Elasticsearch.
+  - Requires an admin token.
