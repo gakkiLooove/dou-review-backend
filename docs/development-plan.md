@@ -71,5 +71,11 @@
   - Migrated user notification list, unread count, and mark-read APIs into `dou-review-interaction-service`.
   - Removed the broad Gateway monolith fallback route; all frontend `/api/v1/**` calls must now be explicitly routed to Cloud services.
   - The monolith is retained for code comparison and rollback reference, not as a required runtime process.
+- Stage 6 progress:
+  - Added `dou-review-ai-service` on port `8088` with DeepSeek OpenAI-compatible Chat Completions integration.
+  - Added user AI movie advice and review writing assistance, plus admin moderation summaries and AI usage metrics.
+  - AI calls are server-side only, use `DEEPSEEK_API_KEY` from environment variables, and return structured fallback responses when the provider is unavailable.
+  - User-web and admin-web were reorganized around a restrained, high-contrast product interface with real AI entry points in home, search, movie detail, review editor, dashboard, review moderation, and report governance.
+  - Nacos service discovery now includes nine Cloud services.
 - Next stages:
-  - Run a full frontend demo pass through Gateway and fix any page-level integration defects.
+  - Run a full browser demo pass through Gateway with a configured DeepSeek key and capture final screenshots for the project defense.

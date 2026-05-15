@@ -1,19 +1,20 @@
 :root {
-  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
-  color: #1f2a44;
-  background: #f5f7fb;
-  --admin-bg: #f5f7fb;
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  color: #15171b;
+  background: #f5f4f1;
+  --admin-bg: #f5f4f1;
   --admin-surface: #ffffff;
-  --admin-soft: #eef5ff;
-  --admin-text: #1f2a44;
-  --admin-muted: #667085;
-  --admin-line: rgba(31, 42, 68, 0.1);
-  --admin-blue: #2f80ed;
-  --admin-orange: #ff8a3d;
-  --admin-green: #17a673;
-  --admin-red: #e5484d;
-  --admin-yellow: #f5b331;
-  --admin-shadow: 0 18px 42px rgba(31, 42, 68, 0.08);
+  --admin-soft: #efede7;
+  --admin-text: #15171b;
+  --admin-muted: #6f737b;
+  --admin-line: rgba(21, 23, 27, 0.1);
+  --admin-line-strong: rgba(21, 23, 27, 0.18);
+  --admin-blue: #365fcb;
+  --admin-orange: #b98745;
+  --admin-green: #197b5b;
+  --admin-red: #b42318;
+  --admin-yellow: #a56f08;
+  --admin-shadow: 0 20px 60px rgba(15, 17, 21, 0.08);
 }
 
 body {
@@ -21,9 +22,8 @@ body {
   min-width: 320px;
   color: var(--admin-text);
   background:
-    radial-gradient(circle at 14% 6%, rgba(47, 128, 237, 0.12), transparent 32%),
-    radial-gradient(circle at 86% 0%, rgba(255, 138, 61, 0.12), transparent 28%),
-    var(--admin-bg);
+    linear-gradient(115deg, rgba(185, 135, 69, 0.12) 0 18%, transparent 18%),
+    linear-gradient(180deg, #f5f4f1 0%, #fbfaf7 100%);
 }
 
 * {
@@ -44,7 +44,7 @@ textarea {
 .admin-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .admin-title {
@@ -53,17 +53,17 @@ textarea {
   justify-content: space-between;
   gap: 16px;
   border: 1px solid var(--admin-line);
-  border-radius: 18px;
+  border-radius: 14px;
   padding: 24px;
   color: var(--admin-text);
-  background: linear-gradient(135deg, #fff 0%, #fff8ef 100%);
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: var(--admin-shadow);
 }
 
 .admin-title h1 {
   margin: 0;
   color: var(--admin-text);
-  font-size: clamp(28px, 3.4vw, 42px);
+  font-size: 38px;
   letter-spacing: 0;
 }
 
@@ -75,9 +75,9 @@ textarea {
 
 .admin-card {
   border: 1px solid var(--admin-line);
-  border-radius: 16px;
+  border-radius: 14px;
   color: var(--admin-text);
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.92);
   box-shadow: var(--admin-shadow);
 }
 
@@ -94,8 +94,8 @@ textarea {
 }
 
 .risk-mid {
-  color: #7c4a00;
-  background: rgba(245, 179, 49, 0.2);
+  color: #6d4506;
+  background: rgba(185, 135, 69, 0.16);
 }
 
 .el-button {
@@ -103,25 +103,37 @@ textarea {
 }
 
 .el-button--primary {
-  --el-button-bg-color: var(--admin-blue);
-  --el-button-border-color: var(--admin-blue);
+  --el-button-bg-color: #15171b;
+  --el-button-border-color: #15171b;
   --el-button-text-color: #fff;
-  --el-button-hover-bg-color: #4b91f1;
-  --el-button-hover-border-color: #4b91f1;
+  --el-button-hover-bg-color: #2d3138;
+  --el-button-hover-border-color: #2d3138;
   --el-button-hover-text-color: #fff;
   --el-button-active-text-color: #fff;
 }
 
+.el-segmented {
+  --el-segmented-item-selected-bg-color: #15171b;
+  --el-segmented-item-selected-color: #fff;
+  --el-segmented-item-hover-bg-color: rgba(21, 23, 27, 0.06);
+  --el-segmented-item-hover-color: var(--admin-text);
+}
+
+.el-slider {
+  --el-slider-main-bg-color: #15171b;
+  --el-slider-runway-bg-color: #ded8cc;
+}
+
 .el-card,
 .el-dialog {
-  border-radius: 16px;
+  border-radius: 14px;
 }
 
 .el-table {
-  --el-table-header-bg-color: #f3f7ff;
+  --el-table-header-bg-color: #f0eee8;
   --el-table-header-text-color: var(--admin-text);
   --el-table-text-color: var(--admin-text);
-  --el-table-border-color: rgba(31, 42, 68, 0.08);
+  --el-table-border-color: var(--admin-line);
 }
 
 .el-input__wrapper,
@@ -136,9 +148,12 @@ textarea {
     align-items: flex-start;
     flex-direction: column;
   }
+
+  .admin-title h1 {
+    font-size: 30px;
+  }
 }
 
-/* Bright admin skin for legacy dark page sections. */
 #app .admin-page h1,
 #app .admin-page h2,
 #app .admin-page h3,
@@ -160,10 +175,11 @@ textarea {
 #app .anomaly-card,
 #app .summary-card,
 #app .table-card,
-#app .redirect-card {
+#app .redirect-card,
+#app .ai-panel {
   border: 1px solid var(--admin-line) !important;
   color: var(--admin-text) !important;
-  background: #fff !important;
+  background: rgba(255, 255, 255, 0.92) !important;
   box-shadow: var(--admin-shadow) !important;
 }
 
@@ -178,10 +194,10 @@ textarea {
 #app .task-strip button,
 #app .actions button,
 #app .repair {
-  border: 1px solid rgba(47, 128, 237, 0.22) !important;
+  border: 1px solid var(--admin-line-strong) !important;
   border-radius: 999px;
-  color: var(--admin-blue) !important;
-  background: #f4f8ff !important;
+  color: var(--admin-text) !important;
+  background: rgba(255, 255, 255, 0.75) !important;
   cursor: pointer;
   font-weight: 800;
 }
@@ -189,5 +205,7 @@ textarea {
 #app .task-strip button:hover,
 #app .actions button:hover,
 #app .repair:hover {
-  background: #eaf2ff !important;
+  border-color: rgba(185, 135, 69, 0.46) !important;
+  color: var(--admin-orange) !important;
+  background: #fbfaf7 !important;
 }

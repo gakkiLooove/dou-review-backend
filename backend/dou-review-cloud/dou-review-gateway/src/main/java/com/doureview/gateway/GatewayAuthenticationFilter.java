@@ -40,6 +40,7 @@ public class GatewayAuthenticationFilter implements GlobalFilter, Ordered {
     private static final Set<String> USER_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_USER");
     private static final Set<String> LOG_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_AUDIT");
     private static final Set<String> REPORT_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_CONTENT", "ADMIN_REVIEW");
+    private static final Set<String> AI_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_CONTENT", "ADMIN_REVIEW", "ADMIN_AUDIT");
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
     private final JwtTokenProvider jwtTokenProvider;
@@ -136,6 +137,9 @@ public class GatewayAuthenticationFilter implements GlobalFilter, Ordered {
         }
         if (PATH_MATCHER.match("/api/v1/admin/analytics/**", path) || "/api/v1/admin/analytics".equals(path)) {
             return !"ADMIN_SUPER".equals(roleCode);
+        }
+        if (PATH_MATCHER.match("/api/v1/admin/ai/**", path) || "/api/v1/admin/ai".equals(path)) {
+            return !AI_ADMIN_ROLES.contains(roleCode);
         }
         return path.startsWith("/api/v1/admin/") && !roleCode.startsWith("ADMIN_");
     }

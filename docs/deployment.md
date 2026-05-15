@@ -11,6 +11,7 @@
 - Spring Cloud search-service
 - Spring Cloud recommend-service
 - Spring Cloud admin-service
+- Spring Cloud ai-service
 - MySQL
 - Redis
 - RabbitMQ
@@ -44,6 +45,10 @@
 - `ALIYUN_SMS_ENDPOINT` (optional, default `dysmsapi.aliyuncs.com`)
 - `NACOS_SERVER_ADDR` (optional, default `127.0.0.1:8848`)
 - `ELASTICSEARCH_URIS` (optional, default `http://127.0.0.1:9200`)
+- `DEEPSEEK_API_KEY` (optional; AI endpoints return structured fallback responses when absent)
+- `DEEPSEEK_BASE_URL` (optional, default `https://api.deepseek.com`)
+- `DEEPSEEK_MODEL` (optional, default `deepseek-v4-pro`)
+- `AI_FEATURE_ENABLED` (optional, default `true`)
 
 ## 6. SMS Login Notes
 - The backend uses Aliyun SMS when all Aliyun SMS variables are configured.
@@ -75,6 +80,7 @@
    - `mvn -f backend/dou-review-cloud/dou-review-search-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-recommend-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-admin-service/pom.xml spring-boot:run`
+   - `mvn -f backend/dou-review-cloud/dou-review-ai-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-gateway/pom.xml spring-boot:run`
    - If local port `8080` is already occupied during validation, keep the default config unchanged and start Gateway temporarily with:
      - `mvn -f backend/dou-review-cloud/dou-review-gateway/pom.xml spring-boot:run -Dspring-boot.run.arguments=--server.port=18080`
@@ -87,6 +93,7 @@
    - `dou-review-search-service`
    - `dou-review-recommend-service`
    - `dou-review-admin-service`
+   - `dou-review-ai-service`
 5. Gateway smoke tests:
    - `POST http://127.0.0.1:8080/api/v1/user/auth/login`
    - `GET http://127.0.0.1:8080/api/v1/user/movies`
@@ -104,9 +111,16 @@
    - `GET http://127.0.0.1:8080/api/v1/admin/logs/operations` with an `ADMIN_SUPER` or `ADMIN_AUDIT` token
    - `GET http://127.0.0.1:8080/api/v1/admin/reports` with an `ADMIN_SUPER`, `ADMIN_CONTENT`, or `ADMIN_REVIEW` token
    - `GET http://127.0.0.1:8080/api/v1/user/auth/me` with `Authorization: Bearer <token>`
+   - `POST http://127.0.0.1:8080/api/v1/user/ai/movie-advice` with `Authorization: Bearer <token>`
+   - `POST http://127.0.0.1:8080/api/v1/user/ai/review-assist` with `Authorization: Bearer <token>`
+   - `POST http://127.0.0.1:8080/api/v1/admin/ai/moderation-summary` with an admin token
+   - `GET http://127.0.0.1:8080/api/v1/admin/ai/usage` with an admin token
 6. RabbitMQ evidence:
    - `dou-review.search.events`
    - `dou-review.recommend.events`
+7. AI evidence:
+   - Without `DEEPSEEK_API_KEY`, AI endpoints return `aiAvailable=false` fallback responses and write failed/degraded logs.
+   - With `DEEPSEEK_API_KEY`, AI endpoints call DeepSeek and write successful `ai_interaction_log` rows.
 
 ## 9. Delivery Verification
 - Legacy monolith comparison project: `cd backend/dou-review-server && mvn test -q`

@@ -17,6 +17,27 @@
       </div>
     </section>
 
+    <section class="ai-usage admin-card">
+      <div class="panel-head">
+        <div>
+          <h2>AI 辅助用量</h2>
+          <p>DeepSeek 选片、影评辅助和治理摘要的今日调用概览。</p>
+        </div>
+        <el-button :loading="aiLoading" @click="loadAiUsage">刷新 AI 数据</el-button>
+      </div>
+      <div v-if="aiUsage" class="usage-grid">
+        <div><span>今日调用</span><strong>{{ aiUsage.todayCalls }}</strong></div>
+        <div><span>失败次数</span><strong>{{ aiUsage.failedCalls }}</strong></div>
+        <div><span>平均耗时</span><strong>{{ aiUsage.averageLatencyMs }}ms</strong></div>
+      </div>
+      <div v-if="aiUsage?.scenes.length" class="scene-row">
+        <span v-for="item in aiUsage.scenes" :key="item.scenario">
+          {{ sceneName(item.scenario) }} · {{ item.calls }} 次
+        </span>
+      </div>
+      <p v-if="!aiUsage && !aiLoading" class="usage-empty">当前角色无 AI 用量权限，或 AI 服务暂不可用。</p>
+    </section>
+
     <section class="console-grid">
       <div class="admin-card console-panel wide">
         <div class="panel-head">
@@ -74,16 +95,18 @@ import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { useRouter } from 'vue-router';
 import BaseChart from '@/components/BaseChart.vue';
-import { queryDashboardMetricsApi } from '@/api/modules/admin';
-import type { DashboardMetricsVO } from '@/api/types';
+import { queryAiUsageApi, queryDashboardMetricsApi } from '@/api/modules/admin';
+import type { AiUsageVO, DashboardMetricsVO } from '@/api/types';
 
 const loading = ref(false);
+const aiLoading = ref(false);
 const router = useRouter();
 const rawMetrics = ref<DashboardMetricsVO>({
   userCount: 0,
   reviewCount: 0,
   pendingReportCount: 0
 });
+const aiUsage = ref<AiUsageVO | null>(null);
 
 const numberText = (value: number) => value.toLocaleString('zh-CN');
 
@@ -152,6 +175,26 @@ const loadMetrics = async () => {
   }
 };
 
+const loadAiUsage = async () => {
+  try {
+    aiLoading.value = true;
+    const { data } = await queryAiUsageApi();
+    aiUsage.value = data.code === 0 ? data.data : null;
+  } catch (error) {
+    console.warn('AI usage unavailable', error);
+    aiUsage.value = null;
+  } finally {
+    aiLoading.value = false;
+  }
+};
+
+const sceneName = (scenario: string) => {
+  if (scenario === 'MOVIE_ADVICE') return 'AI 选片';
+  if (scenario === 'REVIEW_ASSIST') return '影评助手';
+  if (scenario === 'MODERATION_SUMMARY') return '治理摘要';
+  return scenario;
+};
+
 const takeTask = async (taskId: string) => {
   if (taskId === 'reports') {
     await router.push('/reports');
@@ -160,7 +203,10 @@ const takeTask = async (taskId: string) => {
   await router.push('/reviews');
 };
 
-onMounted(loadMetrics);
+onMounted(() => {
+  void loadMetrics();
+  void loadAiUsage();
+});
 
 const trendOption = computed<Record<string, unknown>>(() => ({
   color: ['#2f80ed', '#17a673', '#e5484d'],
@@ -238,6 +284,51 @@ const auditOption = computed<Record<string, unknown>>(() => ({
   border-radius: 50%;
 }
 
+.ai-usage {
+  padding: 22px;
+}
+
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.usage-grid div {
+  border: 1px solid rgba(21,23,27,0.08);
+  border-radius: 16px;
+  padding: 16px;
+  background: rgba(255,255,255,0.7);
+}
+
+.usage-grid span,
+.usage-empty {
+  color: var(--admin-muted);
+}
+
+.usage-grid strong {
+  display: block;
+  margin-top: 8px;
+  color: var(--admin-text);
+  font-size: 28px;
+}
+
+.scene-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.scene-row span {
+  border-radius: 999px;
+  padding: 7px 10px;
+  color: #4f3920;
+  background: #efe2d0;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .console-grid {
   display: grid;
   grid-template-columns: 1.2fr 0.8fr;
@@ -308,16 +399,17 @@ const auditOption = computed<Record<string, unknown>>(() => ({
 }
 
 .task-strip button {
-  border: 1px solid rgba(125,211,252,0.35);
+  border: 1px solid rgba(21,23,27,0.14);
   border-radius: 999px;
   padding: 8px 12px;
-  color: #eaf4ff;
-  background: rgba(125,211,252,0.08);
+  color: var(--admin-text);
+  background: #fff;
   cursor: pointer;
 }
 
 @media (max-width: 1000px) {
   .signal-grid,
+  .usage-grid,
   .console-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -325,6 +417,7 @@ const auditOption = computed<Record<string, unknown>>(() => ({
 
 @media (max-width: 680px) {
   .signal-grid,
+  .usage-grid,
   .console-grid {
     grid-template-columns: 1fr;
   }

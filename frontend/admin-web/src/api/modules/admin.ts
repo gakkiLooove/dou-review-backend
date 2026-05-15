@@ -1,9 +1,11 @@
 import http from '@/api/http';
 import type {
   DashboardMetricsVO,
+  AiUsageVO,
   MovieDetailVO,
   MovieListItemVO,
   MovieUpsertDTO,
+  ModerationSummaryVO,
   OperationLogVO,
   PageVO,
   ReportVO,
@@ -55,3 +57,8 @@ export const queryOperationLogsApi = (params: Record<string, unknown> = {}) =>
   http.get<Result<PageVO<OperationLogVO>>>('/admin/logs/operations', { params });
 
 export const reindexSearchApi = () => http.post<Result<null>>('/admin/search/reindex');
+
+export const moderationSummaryApi = (payload: { reviewId?: number; reportId?: number }) =>
+  http.post<Result<ModerationSummaryVO>>('/admin/ai/moderation-summary', payload, { timeout: 35000 });
+
+export const queryAiUsageApi = () => http.get<Result<AiUsageVO>>('/admin/ai/usage');

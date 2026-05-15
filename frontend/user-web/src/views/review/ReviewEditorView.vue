@@ -74,6 +74,42 @@
           <p>{{ form.content || '放映预览会在这里生成。它应该像一张带着折痕的票，而不是普通表单预览。' }}</p>
         </div>
 
+        <div class="dream-panel ai-assist-card">
+          <div>
+            <span class="stub dark">DEEPSEEK ASSIST</span>
+            <h3>AI 影评助手</h3>
+            <p>生成提纲、标题建议、润色正文，并检查剧透和敏感风险。AI 不会自动发布，只会辅助你修改草稿。</p>
+          </div>
+          <div class="assist-actions">
+            <button :disabled="aiLoading" @click="runAiAssist('OUTLINE')">生成提纲</button>
+            <button :disabled="aiLoading" @click="runAiAssist('TITLE')">标题建议</button>
+            <button :disabled="aiLoading || form.content.length < 20" @click="runAiAssist('POLISH')">润色表达</button>
+            <button :disabled="aiLoading || form.content.length < 20" @click="runAiAssist('RISK')">风险检查</button>
+          </div>
+          <el-skeleton v-if="aiLoading" :rows="3" animated />
+          <div v-if="aiAssist" class="assist-result">
+            <div v-if="aiAssist.titleSuggestions.length">
+              <strong>标题建议</strong>
+              <button v-for="item in aiAssist.titleSuggestions" :key="item" @click="applyTitle(item)">{{ item }}</button>
+            </div>
+            <div v-if="aiAssist.outline.length">
+              <strong>写作提纲</strong>
+              <ol>
+                <li v-for="item in aiAssist.outline" :key="item">{{ item }}</li>
+              </ol>
+            </div>
+            <div v-if="aiAssist.polishedContent" class="polish-box">
+              <strong>润色版本</strong>
+              <p>{{ aiAssist.polishedContent }}</p>
+              <button @click="applyPolish">应用润色文本</button>
+            </div>
+            <div v-if="aiAssist.riskTips.length" class="risk-box">
+              <strong>风险提示</strong>
+              <span v-for="item in aiAssist.riskTips" :key="item">{{ item }}</span>
+            </div>
+          </div>
+        </div>
+
         <div class="dream-panel check-card">
           <h3>放映前检查</h3>
           <div v-for="item in checks" :key="item.label" class="check-row">
@@ -97,7 +133,8 @@ import { useRoute, useRouter } from 'vue-router';
 import PageBackButton from '@/components/PageBackButton.vue';
 import { queryMoviesApi } from '@/api/modules/movie';
 import { createReviewApi } from '@/api/modules/review';
-import type { MovieListItemVO } from '@/api/types';
+import { reviewAssistApi } from '@/api/modules/ai';
+import type { MovieListItemVO, ReviewAssistVO } from '@/api/types';
 import { fallbackMovie, movieEmotionLabel, movieYear, posterForMovie } from '@/utils/moviePresentation';
 
 interface EmotionOption {
@@ -126,6 +163,8 @@ interface StoredReviewEntry {
 const route = useRoute();
 const router = useRouter();
 const movieRows = ref<MovieListItemVO[]>([]);
+const aiLoading = ref(false);
+const aiAssist = ref<ReviewAssistVO | null>(null);
 const RECENT_REVIEWS_KEY = 'dou-review-user-recent-reviews';
 const emotionOptions: EmotionOption[] = [
   { key: 'heal', label: '治愈', tone: '#3fbf8f' },
@@ -174,6 +213,50 @@ const toggleEmotion = (label: string) => {
     return;
   }
   form.emotions.push(label);
+};
+
+const runAiAssist = async (assistType: 'OUTLINE' | 'POLISH' | 'TITLE' | 'RISK') => {
+  if (!form.movieId) {
+    ElMessage.warning('请先选择电影');
+    return;
+  }
+  try {
+    aiLoading.value = true;
+    const { data } = await reviewAssistApi({
+      movieId: form.movieId,
+      rating: form.rating,
+      draftContent: [
+        form.title ? `标题：${form.title}` : '',
+        form.emotions.length ? `情绪：${form.emotions.join('、')}` : '',
+        form.content
+      ].filter(Boolean).join('\n'),
+      assistType
+    });
+    if (data.code !== 0 || !data.data) {
+      ElMessage.error(data.message || 'AI 助手生成失败');
+      return;
+    }
+    aiAssist.value = data.data;
+    if (!data.data.aiAvailable) {
+      ElMessage.warning('DeepSeek 未配置或不可用，当前展示降级建议');
+    }
+  } catch (error) {
+    console.error(error);
+    ElMessage.error('AI 影评助手暂不可用');
+  } finally {
+    aiLoading.value = false;
+  }
+};
+
+const applyTitle = (title: string) => {
+  form.title = title.slice(0, 36);
+  ElMessage.success('标题已应用');
+};
+
+const applyPolish = () => {
+  if (!aiAssist.value?.polishedContent) return;
+  form.content = aiAssist.value.polishedContent;
+  ElMessage.success('润色文本已应用到正文');
 };
 
 const submitReview = async () => {
@@ -249,9 +332,7 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 24px;
   padding: 36px;
-  background:
-    radial-gradient(circle at 78% 20%, rgba(240,171,252,0.16), transparent 28%),
-    rgba(12,15,31,0.78);
+  background: linear-gradient(135deg, rgba(255,255,255,0.96), rgba(240,238,232,0.9));
 }
 
 .bench-title h1 {
@@ -262,12 +343,12 @@ onMounted(async () => {
 
 .bench-title p {
   max-width: 660px;
-  color: rgba(248,251,255,0.72);
+  color: var(--dr-muted);
   line-height: 1.8;
 }
 
 .kicker {
-  color: #cffafe;
+  color: var(--dr-accent);
   font-weight: 900;
   letter-spacing: 2px;
 }
@@ -276,8 +357,8 @@ onMounted(async () => {
   border: 0;
   border-radius: 999px;
   padding: 14px 20px;
-  color: #090814;
-  background: linear-gradient(135deg, #7dd3fc, #f0abfc);
+  color: #fff;
+  background: var(--dr-ink);
   cursor: pointer;
   font-weight: 900;
 }
@@ -293,12 +374,9 @@ onMounted(async () => {
   overflow: hidden;
   border-radius: 22px;
   padding: 34px 26px 26px 58px;
-  color: var(--paper-ink);
-  background:
-    linear-gradient(90deg, rgba(49,37,19,0.08) 1px, transparent 1px),
-    linear-gradient(#fff8df, #fff0b8);
-  background-size: 28px 28px, auto;
-  box-shadow: 0 28px 75px rgba(0,0,0,0.35);
+  color: var(--dr-ink);
+  background: rgba(255,255,255,0.88);
+  box-shadow: var(--dr-shadow-soft);
 }
 
 .paper-holes {
@@ -307,7 +385,7 @@ onMounted(async () => {
   bottom: 0;
   left: 20px;
   width: 14px;
-  background: radial-gradient(circle, rgba(49,37,19,0.28) 0 5px, transparent 6px) center 24px / 14px 46px repeat-y;
+  background: radial-gradient(circle, rgba(18,20,23,0.18) 0 5px, transparent 6px) center 24px / 14px 46px repeat-y;
 }
 
 .paint-box {
@@ -317,19 +395,18 @@ onMounted(async () => {
 }
 
 .paint-box button {
-  border: 0;
+  border: 1px solid rgba(18,20,23,0.12);
   border-radius: 999px;
   padding: 10px 14px;
-  color: #090814;
-  background: color-mix(in srgb, var(--paint) 72%, #fff);
+  color: var(--dr-ink);
+  background: #fff;
   cursor: pointer;
   font-weight: 900;
-  opacity: 0.72;
 }
 
 .paint-box button.active {
-  opacity: 1;
-  box-shadow: 0 0 0 3px rgba(49,37,19,0.12), 0 0 24px color-mix(in srgb, var(--paint) 48%, transparent);
+  border-color: color-mix(in srgb, var(--paint) 66%, #111);
+  background: color-mix(in srgb, var(--paint) 18%, #fff);
 }
 
 .switch-row {
@@ -358,6 +435,11 @@ onMounted(async () => {
   background: #fde68a;
   font-size: 12px;
   font-weight: 900;
+}
+
+.stub.dark {
+  color: #fff;
+  background: var(--dr-ink);
 }
 
 .preview-cover {
@@ -398,6 +480,85 @@ onMounted(async () => {
   padding: 22px;
 }
 
+.ai-assist-card {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+
+.ai-assist-card h3 {
+  margin: 10px 0 8px;
+  color: var(--dr-ink);
+  font-size: 22px;
+}
+
+.ai-assist-card p {
+  margin: 0;
+  color: var(--dr-muted);
+  line-height: 1.7;
+}
+
+.assist-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.assist-actions button,
+.assist-result button {
+  border: 1px solid rgba(18,20,23,0.12);
+  border-radius: 999px;
+  padding: 10px 12px;
+  color: var(--dr-ink);
+  background: #fff;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.assist-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.assist-result {
+  display: grid;
+  gap: 16px;
+}
+
+.assist-result > div {
+  display: grid;
+  gap: 9px;
+  border-top: 1px solid rgba(18,20,23,0.08);
+  padding-top: 14px;
+}
+
+.assist-result strong {
+  color: var(--dr-ink);
+}
+
+.assist-result ol {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--dr-muted);
+  line-height: 1.7;
+}
+
+.polish-box p {
+  border-radius: 14px;
+  padding: 14px;
+  background: rgba(18,20,23,0.04);
+  white-space: pre-wrap;
+}
+
+.risk-box span {
+  border-radius: 999px;
+  padding: 8px 10px;
+  color: #5b3b00;
+  background: #f5ead3;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .check-card h3 {
   margin: 0 0 14px;
 }
@@ -408,7 +569,7 @@ onMounted(async () => {
   gap: 12px;
   align-items: center;
   padding: 10px 0;
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(18,20,23,0.08);
 }
 
 .check-row span {
@@ -428,20 +589,20 @@ onMounted(async () => {
 .check-row p,
 .inspiration p {
   margin: 0;
-  color: rgba(248,251,255,0.72);
+  color: var(--dr-muted);
   line-height: 1.6;
 }
 
 .inspiration {
   margin-top: 18px;
-  border: 1px dashed rgba(253,230,138,0.38);
+  border: 1px solid rgba(199,165,109,0.28);
   border-radius: 16px;
   padding: 16px;
-  background: rgba(253,230,138,0.08);
+  background: #f5ead3;
 }
 
 .inspiration strong {
-  color: #fef3c7;
+  color: var(--dr-ink);
 }
 
 @media (max-width: 900px) {

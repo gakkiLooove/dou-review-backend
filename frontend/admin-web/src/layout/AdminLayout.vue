@@ -93,9 +93,9 @@ const logout = async () => {
   height: 34px;
   place-items: center;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--admin-blue), var(--admin-orange));
+  background: linear-gradient(135deg, #15171b, var(--admin-orange));
   color: #fff;
-  box-shadow: 0 12px 26px rgba(47, 128, 237, 0.22);
+  box-shadow: 0 12px 26px rgba(21, 23, 27, 0.16);
   font-size: 13px;
 }
 
@@ -136,9 +136,9 @@ const logout = async () => {
 }
 
 .logout-btn:hover {
-  color: var(--admin-blue);
-  border-color: rgba(47, 128, 237, 0.28);
-  background: #f4f8ff;
+  color: var(--admin-text);
+  border-color: rgba(21, 23, 27, 0.22);
+  background: #f3f0e8;
 }
 
 :deep(.el-menu) {
@@ -155,8 +155,8 @@ const logout = async () => {
 
 :deep(.el-menu-item.is-active),
 :deep(.el-menu-item:hover) {
-  color: var(--admin-blue);
-  background: #eef5ff;
+  color: var(--admin-text);
+  background: #eee7dc;
 }
 
 @media (max-width: 760px) {

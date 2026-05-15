@@ -28,6 +28,7 @@ The Spring Cloud version keeps the public HTTP contract stable. The frontend con
 - Search service: `dou-review-search-service`, port `8085`
 - Recommend service: `dou-review-recommend-service`, port `8086`
 - Admin service: `dou-review-admin-service`, port `8087`
+- AI service: `dou-review-ai-service`, port `8088`
 - Gateway injects trusted downstream headers after JWT validation:
   - `X-User-Id`
   - `X-Role-Code`
@@ -60,6 +61,10 @@ Current Cloud route ownership:
 - `GET/PUT /api/v1/admin/reports/**` -> admin-service
 - `GET /api/v1/admin/config/**` -> admin-service
 - `GET /api/v1/admin/analytics/**` -> admin-service
+- `POST /api/v1/user/ai/movie-advice` -> ai-service
+- `POST /api/v1/user/ai/review-assist` -> ai-service
+- `POST /api/v1/admin/ai/moderation-summary` -> ai-service
+- `GET /api/v1/admin/ai/usage` -> ai-service
 - Unmatched `/api/v1/**` APIs are not routed; new APIs must be explicitly owned by a Cloud service and Gateway route.
 
 ## 4. User-Side APIs
@@ -91,6 +96,13 @@ Current Cloud route ownership:
 - `GET /api/v1/user/notifications/unread-count`
 - `PUT /api/v1/user/notifications/{id}/read`
   - Notification read APIs are served by interaction-service.
+- `POST /api/v1/user/ai/movie-advice`
+  - Body: `{ "mood": "想看安静但有余味的电影", "genres": ["剧情"], "keywords": "亲情", "durationPreference": "两小时以内", "audience": "个人观看" }`
+  - Returns movie suggestions, reasons, fit notes, confidence labels, viewing tips, and an `aiAvailable` flag.
+- `POST /api/v1/user/ai/review-assist`
+  - Body: `{ "movieId": 1, "rating": 8, "draftContent": "影评草稿", "assistType": "OUTLINE" }`
+  - `assistType`: `OUTLINE`, `POLISH`, `TITLE`, or `RISK`.
+  - Returns title suggestions, writing outline, polished content, risk tips, and an `aiAvailable` flag.
 
 ## 5. Admin-Side APIs
 - `GET /api/v1/admin/dashboard/metrics`
@@ -111,6 +123,11 @@ Current Cloud route ownership:
 - `GET /api/v1/admin/logs/operations`
 - `GET /api/v1/admin/analytics/overview`
 - `POST /api/v1/admin/search/reindex`
+- `POST /api/v1/admin/ai/moderation-summary`
+  - Body: `{ "reviewId": 1 }` or `{ "reportId": 1 }`
+  - Returns summary, risk level, risk reasons, suggested action, admin note, and an `aiAvailable` flag.
+- `GET /api/v1/admin/ai/usage`
+  - Returns today's AI calls, failures, average latency, and calls grouped by scenario.
 
 Admin role rules:
 - dashboard: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`, `ADMIN_USER`, `ADMIN_AUDIT`
@@ -120,6 +137,7 @@ Admin role rules:
 - reports: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`
 - config: `ADMIN_SUPER`, `ADMIN_CONTENT`
 - analytics: `ADMIN_SUPER`
+- admin AI: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`, `ADMIN_AUDIT`
 
 ## 6. Status Conventions
 - Movie status: `1` published, `0` offline.
@@ -151,3 +169,13 @@ Admin role rules:
 - `GET /api/v1/user/recommendations`
   - Returns Redis-cached recommendation results based on movie score and user behavior feedback.
   - Requires a user or admin access token.
+
+## 9. AI Operations
+- AI is always called through `dou-review-ai-service`; frontend code never calls DeepSeek directly and never stores the API key.
+- Runtime configuration:
+  - `DEEPSEEK_API_KEY`
+  - `DEEPSEEK_BASE_URL` (default `https://api.deepseek.com`)
+  - `DEEPSEEK_MODEL` (default `deepseek-v4-pro`)
+  - `AI_FEATURE_ENABLED` (default `true`)
+- When the key is missing or the upstream provider fails, the service returns a structured fallback response with `aiAvailable=false`; normal search, recommendation, review submission, and admin moderation still work.
+- AI request logs are stored in `ai_interaction_log` with summarized input/output only, not full sensitive long text.

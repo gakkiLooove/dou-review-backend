@@ -99,3 +99,28 @@ export interface OperationLogVO {
   traceId: string;
   createdAt: string;
 }
+
+export interface ModerationSummaryVO {
+  aiAvailable: boolean;
+  provider: string;
+  model: string;
+  summary: string;
+  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | string;
+  riskReasons: string[];
+  suggestedAction: string;
+  adminNote: string;
+}
+
+export interface AiUsageSceneVO {
+  scenario: string;
+  calls: number;
+  failedCalls: number;
+  averageLatencyMs: number;
+}
+
+export interface AiUsageVO {
+  todayCalls: number;
+  failedCalls: number;
+  averageLatencyMs: number;
+  scenes: AiUsageSceneVO[];
+}

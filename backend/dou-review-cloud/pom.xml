@@ -20,6 +20,7 @@
     <module>dou-review-search-service</module>
     <module>dou-review-recommend-service</module>
     <module>dou-review-admin-service</module>
+    <module>dou-review-ai-service</module>
   </modules>
 
   <properties>

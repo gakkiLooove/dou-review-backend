@@ -77,3 +77,30 @@ export interface RecommendationVO {
   movieId: number;
   reason: string;
 }
+
+export interface MovieAdviceItemVO {
+  movieId: number | null;
+  title: string;
+  reason: string;
+  fit: string;
+  confidence: string;
+}
+
+export interface MovieAdviceVO {
+  aiAvailable: boolean;
+  provider: string;
+  model: string;
+  summary: string;
+  recommendations: MovieAdviceItemVO[];
+  viewingTips: string[];
+}
+
+export interface ReviewAssistVO {
+  aiAvailable: boolean;
+  provider: string;
+  model: string;
+  titleSuggestions: string[];
+  outline: string[];
+  polishedContent: string;
+  riskTips: string[];
+}

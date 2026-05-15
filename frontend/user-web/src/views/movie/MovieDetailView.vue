@@ -48,6 +48,36 @@
       </div>
     </section>
 
+    <section class="ai-reading dream-panel">
+      <div class="section-title compact">
+        <div>
+          <h2>AI 影片解读</h2>
+          <p>从类型、情绪和已有影评出发，生成观影角度和写作提示。</p>
+        </div>
+        <el-button type="primary" :loading="aiLoading" @click="loadAiInsight">生成解读</el-button>
+      </div>
+      <div v-if="aiInsight" class="insight-grid">
+        <div>
+          <span>{{ aiInsight.aiAvailable ? aiInsight.model : '降级解读' }}</span>
+          <h3>推荐切入角度</h3>
+          <ol>
+            <li v-for="item in aiInsight.outline" :key="item">{{ item }}</li>
+          </ol>
+        </div>
+        <div>
+          <h3>风险和观影提示</h3>
+          <p v-if="aiInsight.polishedContent">{{ aiInsight.polishedContent }}</p>
+          <div class="risk-tags">
+            <span v-for="item in aiInsight.riskTips" :key="item">{{ item }}</span>
+          </div>
+        </div>
+      </div>
+      <div v-else class="insight-empty">
+        <strong>还没有生成解读</strong>
+        <p>AI 服务不可用时不会影响电影详情、影评列表和写影评功能。</p>
+      </div>
+    </section>
+
     <section ref="reviewSectionRef" class="comment-wall">
       <div class="section-title">
         <div>
@@ -98,7 +128,8 @@ import { ElMessage } from 'element-plus';
 import BaseChart from '@/components/BaseChart.vue';
 import PageBackButton from '@/components/PageBackButton.vue';
 import { queryMoviesApi, getMovieDetailApi, queryMovieReviewsApi } from '@/api/modules/movie';
-import type { MovieDetailVO, MovieListItemVO, ReviewListItemVO } from '@/api/types';
+import { reviewAssistApi } from '@/api/modules/ai';
+import type { MovieDetailVO, MovieListItemVO, ReviewAssistVO, ReviewListItemVO } from '@/api/types';
 import { fallbackMovie, movieEmotionLabel, movieGenres, movieYear, posterForMovie } from '@/utils/moviePresentation';
 
 const route = useRoute();
@@ -106,6 +137,8 @@ const movieDetail = ref<MovieDetailVO | null>(null);
 const reviewRows = ref<ReviewListItemVO[]>([]);
 const relatedRows = ref<MovieListItemVO[]>([]);
 const reviewSectionRef = ref<HTMLElement>();
+const aiLoading = ref(false);
+const aiInsight = ref<ReviewAssistVO | null>(null);
 
 const movie = computed(() => {
   const source = movieDetail.value ?? { ...fallbackMovie, directors: [], actors: [] };
@@ -180,6 +213,7 @@ const ratingOption = computed<Record<string, unknown>>(() => ({
 
 const loadDetail = async () => {
   const movieId = String(route.params.id ?? 1);
+  aiInsight.value = null;
   const [detailRes, reviewRes, relatedRes] = await Promise.all([
     getMovieDetailApi(movieId),
     queryMovieReviewsApi(movieId, { pageNo: 1, pageSize: 12 }),
@@ -209,6 +243,37 @@ const saveMovie = () => {
 
 const scrollToReviews = () => {
   reviewSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const loadAiInsight = async () => {
+  if (!movie.value.id) return;
+  try {
+    aiLoading.value = true;
+    const { data } = await reviewAssistApi({
+      movieId: movie.value.id,
+      rating: Number(movie.value.rating) || 8,
+      draftContent: [
+        `电影：${movie.value.title}`,
+        `简介：${movie.value.synopsis}`,
+        `类型：${movieDetail.value ? movieGenres(movieDetail.value).join('、') : movie.value.emotionLabel}`,
+        reviewRows.value.slice(0, 3).map((item) => item.content).join('\n')
+      ].filter(Boolean).join('\n'),
+      assistType: 'OUTLINE'
+    });
+    if (data.code !== 0 || !data.data) {
+      ElMessage.error(data.message || 'AI 解读生成失败');
+      return;
+    }
+    aiInsight.value = data.data;
+    if (!data.data.aiAvailable) {
+      ElMessage.warning('DeepSeek 未配置或不可用，当前展示降级解读');
+    }
+  } catch (error) {
+    console.error(error);
+    ElMessage.error('AI 解读服务暂不可用');
+  } finally {
+    aiLoading.value = false;
+  }
 };
 
 watch(() => route.params.id, loadDetail);
@@ -337,6 +402,67 @@ onMounted(loadDetail);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
+}
+
+.ai-reading {
+  padding: 28px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.94), rgba(240,238,232,0.86));
+}
+
+.insight-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.insight-grid > div,
+.insight-empty {
+  border: 1px solid rgba(18,20,23,0.08);
+  border-radius: 18px;
+  padding: 18px;
+  background: rgba(255,255,255,0.78);
+}
+
+.insight-grid span {
+  color: var(--dr-accent);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.insight-grid h3,
+.insight-empty strong {
+  display: block;
+  margin: 8px 0 10px;
+  color: var(--dr-ink);
+  font-size: 20px;
+}
+
+.insight-grid ol {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--dr-muted);
+  line-height: 1.8;
+}
+
+.insight-grid p,
+.insight-empty p {
+  margin: 0;
+  color: var(--dr-muted);
+  line-height: 1.8;
+}
+
+.risk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.risk-tags span {
+  border-radius: 999px;
+  padding: 8px 10px;
+  color: #5b3b00;
+  background: #f2e4ca;
 }
 
 .orbit-panel {
@@ -473,6 +599,7 @@ onMounted(loadDetail);
 @media (max-width: 980px) {
   .projection-room,
   .orbit-grid,
+  .insight-grid,
   .wall-grid,
   .film-track {
     grid-template-columns: 1fr;

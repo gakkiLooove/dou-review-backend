@@ -150,31 +150,30 @@ const submit = async () => {
 
 <style scoped>
 .stargate-auth {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(360px, 0.9fr) minmax(360px, 520px);
   gap: 42px;
   min-height: 100vh;
-  overflow: hidden;
   padding: clamp(24px, 6vw, 70px);
   background:
-    radial-gradient(circle at 24% 22%, rgba(125,211,252,0.22), transparent 32%),
-    radial-gradient(circle at 72% 12%, rgba(240,171,252,0.18), transparent 30%),
-    #090814;
+    linear-gradient(120deg, rgba(255,255,255,0.9), rgba(244,242,238,0.94)),
+    #f4f2ee;
 }
 
 .gate-visual {
   position: relative;
+  display: grid;
   min-height: 560px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(18,20,23,0.08);
+  border-radius: 32px;
+  background: linear-gradient(135deg, rgba(18,20,23,0.96), rgba(56,52,46,0.88));
+  box-shadow: var(--dr-shadow-soft);
 }
 
 .orbit {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  border: 1px solid rgba(125,211,252,0.26);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
+  display: none;
 }
 
 .orbit-a {
@@ -191,45 +190,41 @@ const submit = async () => {
 }
 
 .gate-core {
-  position: absolute;
-  left: 50%;
-  top: 50%;
   display: grid;
-  width: 148px;
-  height: 148px;
+  width: 154px;
+  height: 154px;
   place-items: center;
-  border-radius: 50%;
-  color: #090814;
-  background: radial-gradient(circle at 30% 20%, #fff, #7dd3fc 64%, #f0abfc);
-  box-shadow: 0 0 80px rgba(125,211,252,0.7);
-  font-size: 36px;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 28px;
+  color: #fff;
+  background: #0f1115;
+  font-size: 42px;
   font-weight: 900;
-  transform: translate(-50%, -50%);
 }
 
 .floating-ticket {
   position: absolute;
-  right: 5%;
-  bottom: 12%;
-  width: min(320px, 78%);
-  padding: 22px;
-  transform: rotate(-4deg);
-  animation: floaty 4.8s ease-in-out infinite;
+  right: 7%;
+  bottom: 10%;
+  width: min(330px, 78%);
+  padding: 24px;
+  transform: rotate(-2deg);
 }
 
 .floating-ticket span {
-  color: #7c2d12;
+  color: var(--dr-accent);
   font-weight: 900;
 }
 
 .floating-ticket strong {
   display: block;
   margin: 8px 0;
+  color: var(--dr-ink);
   font-size: 28px;
 }
 
 .floating-ticket p {
-  color: rgba(49,37,19,0.72);
+  color: var(--dr-muted);
   line-height: 1.6;
 }
 
@@ -239,19 +234,20 @@ const submit = async () => {
 }
 
 .kicker {
-  color: #cffafe;
+  color: var(--dr-accent);
   font-weight: 900;
   letter-spacing: 2px;
 }
 
 .auth-panel h1 {
   margin: 16px 0 10px;
+  color: var(--dr-ink);
   font-size: clamp(48px, 7vw, 82px);
   line-height: 0.92;
 }
 
 .auth-panel > p {
-  color: rgba(248,251,255,0.72);
+  color: var(--dr-muted);
   line-height: 1.8;
 }
 
@@ -265,30 +261,30 @@ const submit = async () => {
   gap: 8px;
   margin-top: 20px;
   padding: 6px;
-  border: 1px solid rgba(255,255,255,0.16);
+  border: 1px solid rgba(18,20,23,0.1);
   border-radius: 18px;
-  background: rgba(255,255,255,0.08);
+  background: #f0eee8;
 }
 
 .login-mode-switch button {
   min-height: 42px;
   border: 0;
   border-radius: 13px;
-  color: rgba(248,251,255,0.78);
+  color: var(--dr-muted);
   background: transparent;
   cursor: pointer;
   font-weight: 900;
 }
 
 .login-mode-switch button.active {
-  color: #090814;
-  background: linear-gradient(135deg, #7dd3fc, #f0abfc);
-  box-shadow: 0 10px 24px rgba(125,211,252,0.22);
+  color: #fff;
+  background: var(--dr-ink);
+  box-shadow: 0 10px 24px rgba(18,20,23,0.12);
 }
 
 .login-mode-switch button:not(.active):hover {
-  color: #fff;
-  background: rgba(255,255,255,0.1);
+  color: var(--dr-ink);
+  background: rgba(255,255,255,0.72);
 }
 
 .sms-row {
@@ -303,11 +299,11 @@ const submit = async () => {
   border: 0;
   border-radius: 999px;
   padding: 14px 18px;
-  color: #090814;
-  background: linear-gradient(135deg, #7dd3fc, #f0abfc, #fde68a);
+  color: #fff;
+  background: var(--dr-ink);
   cursor: pointer;
   font-weight: 900;
-  box-shadow: 0 0 38px rgba(125,211,252,0.32);
+  box-shadow: 0 16px 36px rgba(18,20,23,0.16);
 }
 
 .login-beam:disabled {
@@ -321,8 +317,8 @@ const submit = async () => {
 }
 
 .auth-links a {
-  color: #cffafe;
-  font-weight: 800;
+  color: var(--dr-accent);
+  font-weight: 900;
 }
 
 @keyframes pulse {
@@ -343,6 +339,10 @@ const submit = async () => {
 @media (max-width: 560px) {
   .stargate-auth {
     padding: 16px;
+  }
+
+  .sms-row {
+    grid-template-columns: 1fr;
   }
 }
 </style>

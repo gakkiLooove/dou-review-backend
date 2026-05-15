@@ -1,24 +1,32 @@
 <template>
-  <div class="corridor page-shell">
-    <section class="corridor-hero dream-panel">
-      <div>
-        <span class="kicker">MOVIE SEARCH</span>
-        <h1>找电影和影评</h1>
-        <p>输入片名、导演、标签或情绪关键词，快速找到适合今天的内容。</p>
+  <div class="search-page page-shell">
+    <section class="search-hero dream-panel">
+      <div class="hero-copy">
+        <span class="kicker">SEARCH & AI CURATOR</span>
+        <h1>找到下一部值得看的电影</h1>
+        <p>片名、导演和标签适合精确查找；心情、场景和模糊偏好交给 AI 选片。</p>
       </div>
-      <div class="search-stack">
-        <div class="search-line">
-          <el-input v-model="keyword" size="large" placeholder="输入电影、导演、标签或关键词" clearable @keyup.enter="commitSearch(keyword)" />
+      <div class="mode-card">
+        <el-segmented v-model="searchMode" :options="modeOptions" />
+        <div v-if="searchMode === 'search'" class="search-line">
+          <el-input
+            v-model="keyword"
+            size="large"
+            placeholder="输入电影、导演、标签或影评关键词"
+            clearable
+            @keyup.enter="commitSearch(keyword)"
+          />
           <el-button type="primary" size="large" @click="commitSearch(keyword)">搜索</el-button>
         </div>
-        <div class="hint-row">
-          <button v-for="item in suggestionKeywords" :key="item" @click="commitSearch(item)">{{ item }}</button>
+        <div v-else class="ai-line">
+          <el-input v-model="aiForm.mood" size="large" placeholder="今天想看什么，比如：安静、震撼、轻松、有反转" />
+          <el-button type="primary" size="large" :loading="aiLoading" @click="askAi">让 AI 选片</el-button>
         </div>
       </div>
     </section>
 
-    <section class="door-panel dream-panel">
-      <div class="door-row">
+    <section v-if="searchMode === 'search'" class="filter-panel dream-panel">
+      <div class="filter-row">
         <el-select v-model="genre" placeholder="类型" clearable>
           <el-option v-for="item in genres" :key="item" :label="item" :value="item" />
         </el-select>
@@ -30,36 +38,89 @@
           <el-slider v-model="ratingRange" range :min="0" :max="10" :step="0.5" />
         </div>
       </div>
-      <div class="emotion-doors">
-        <button
-          v-for="item in emotionOptions"
-          :key="item.key"
-          :class="{ active: selectedEmotions.includes(item.label) }"
-          :style="{ '--door': item.tone }"
-          @click="toggleEmotion(item.label)"
-        >
-          {{ item.label }}
-        </button>
+      <div class="quick-row">
+        <button v-for="item in suggestionKeywords" :key="item" @click="commitSearch(item)">{{ item }}</button>
       </div>
     </section>
 
-    <section class="archive-layout">
-      <div class="archive-list">
-        <RouterLink v-for="item in filteredMovies" :key="`${item.type}-${item.id}`" :to="item.href" class="archive-card">
-          <div class="archive-poster"><img :src="item.poster" :alt="item.title" /></div>
+    <section v-else class="ai-workspace">
+      <div class="ai-form dream-panel">
+        <div class="section-title compact">
           <div>
-            <span class="emotion-chip">{{ item.label }} 结果</span>
+            <h2>AI 选片条件</h2>
+            <p>用自然语言描述场景，也可以补充类型和时长倾向。</p>
+          </div>
+        </div>
+        <el-form label-position="top">
+          <el-form-item label="类型偏好">
+            <el-select v-model="aiForm.genres" multiple placeholder="可以多选，也可以留空">
+              <el-option v-for="item in genres" :key="item" :label="item" :value="item" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="关键词">
+            <el-input v-model="aiForm.keywords" placeholder="例如：赛博朋克、亲情、女性成长、开放结局" />
+          </el-form-item>
+          <el-form-item label="时长倾向">
+            <el-radio-group v-model="aiForm.durationPreference">
+              <el-radio-button label="90 分钟左右" />
+              <el-radio-button label="两小时以内" />
+              <el-radio-button label="不限时长" />
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="观看对象">
+            <el-input v-model="aiForm.audience" placeholder="比如：一个人、情侣、宿舍、家庭" />
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <div class="ai-result dream-panel">
+        <div class="section-title compact">
+          <div>
+            <h2>AI 推荐结果</h2>
+            <p>{{ aiResult?.summary || '填写偏好后，AI 会给出推荐理由和观影提示。' }}</p>
+          </div>
+          <span v-if="aiResult" class="provider">{{ aiResult.aiAvailable ? aiResult.model : '降级建议' }}</span>
+        </div>
+        <div v-if="aiResult" class="advice-list">
+          <button
+            v-for="item in aiResult.recommendations"
+            :key="`${item.title}-${item.movieId ?? 'free'}`"
+            class="advice-card"
+            @click="openAdvice(item)"
+          >
+            <span>{{ item.confidence }}</span>
+            <strong>{{ item.title }}</strong>
+            <p>{{ item.reason }}</p>
+            <em>{{ item.fit }}</em>
+          </button>
+        </div>
+        <div v-else class="empty-ai">
+          <strong>还没有 AI 结果</strong>
+          <p>如果没有配置 DeepSeek Key，服务会返回可演示的降级建议，普通搜索仍然可用。</p>
+        </div>
+        <div v-if="aiResult?.viewingTips.length" class="tip-row">
+          <span v-for="item in aiResult.viewingTips" :key="item">{{ item }}</span>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="searchMode === 'search'" class="result-layout">
+      <div class="result-list">
+        <RouterLink v-for="item in filteredMovies" :key="`${item.type}-${item.id}`" :to="item.href" class="result-card">
+          <div class="poster"><img :src="item.poster" :alt="item.title" /></div>
+          <div>
+            <span>{{ item.label }} 结果</span>
             <h2>{{ item.title }}</h2>
             <p>{{ item.summary }}</p>
             <strong>{{ item.meta }}</strong>
           </div>
         </RouterLink>
-        <div v-if="filteredMovies.length === 0" class="empty-dream dream-panel">
+        <div v-if="filteredMovies.length === 0" class="empty-state dream-panel">
           <h2>暂时没有匹配结果</h2>
           <p>换一个关键词，或减少筛选条件后再试。</p>
         </div>
       </div>
-      <aside class="side-map dream-panel">
+      <aside class="side-panel dream-panel">
         <h3>热门搜索</h3>
         <button v-for="item in hotKeywords" :key="item" @click="commitSearch(item)">{{ item }}</button>
         <h3>最近搜索</h3>
@@ -73,11 +134,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
 import { queryMoviesApi } from '@/api/modules/movie';
 import { searchApi } from '@/api/modules/search';
-import type { MovieListItemVO, SearchResultVO } from '@/api/types';
+import { movieAdviceApi } from '@/api/modules/ai';
+import type { MovieAdviceItemVO, MovieAdviceVO, MovieListItemVO, SearchResultVO } from '@/api/types';
 import { movieEmotionLabel, movieGenres, movieYear, posterForMovie } from '@/utils/moviePresentation';
 
 interface SearchCard {
@@ -91,14 +154,28 @@ interface SearchCard {
   meta: string;
 }
 
+const router = useRouter();
+const searchMode = ref<'search' | 'ai'>('search');
+const modeOptions = [
+  { label: '精确搜索', value: 'search' },
+  { label: 'AI 选片', value: 'ai' }
+];
 const keyword = ref('');
 const genre = ref('');
 const year = ref<number | ''>('');
 const ratingRange = ref<[number, number]>([7, 10]);
-const selectedEmotions = ref<string[]>([]);
 const movieRows = ref<MovieListItemVO[]>([]);
 const searchRows = ref<SearchResultVO[]>([]);
 const searchHistory = ref<string[]>([]);
+const aiLoading = ref(false);
+const aiResult = ref<MovieAdviceVO | null>(null);
+const aiForm = reactive({
+  mood: '',
+  genres: [] as string[],
+  keywords: '',
+  durationPreference: '不限时长',
+  audience: ''
+});
 const SEARCH_HISTORY_KEY = 'dou-review-search-history';
 let searchTimer: number | undefined;
 
@@ -106,14 +183,6 @@ const genres = ['科幻', '悬疑', '剧情', '动画', '爱情', '音乐', '家
 const years = [2026, 2025, 2024, 2019, 2014, 2010, 2001];
 const hotKeywords = ['星际穿越', '反转', '亲情', '音乐', '高分'];
 const recommendedTags = ['科幻', '悬疑', '动画', '剧情'];
-const emotionOptions = [
-  { key: 'heal', label: '治愈', tone: '#3fbf8f' },
-  { key: 'burn', label: '热血', tone: '#f25f4c' },
-  { key: 'mystery', label: '悬疑', tone: '#6c63ff' },
-  { key: 'romance', label: '浪漫', tone: '#ed6ea0' },
-  { key: 'alone', label: '孤独', tone: '#64748b' },
-  { key: 'shock', label: '震撼', tone: '#f59e0b' }
-];
 
 const filteredMovies = computed<SearchCard[]>(() => {
   if (keyword.value) {
@@ -130,12 +199,11 @@ const filteredMovies = computed<SearchCard[]>(() => {
   }
   return movieRows.value
     .filter((movie) => {
-      const genres = movieGenres(movie);
-      const hitGenre = !genre.value || genres.includes(genre.value);
+      const movieGenreList = movieGenres(movie);
+      const hitGenre = !genre.value || movieGenreList.includes(genre.value);
       const hitYear = !year.value || Number(movieYear(movie)) === year.value;
       const hitRating = movie.score >= ratingRange.value[0] && movie.score <= ratingRange.value[1];
-      const hitEmotion = selectedEmotions.value.length === 0 || selectedEmotions.value.includes(movieEmotionLabel(movie));
-      return hitGenre && hitYear && hitRating && hitEmotion;
+      return hitGenre && hitYear && hitRating;
     })
     .map((movie) => ({
       id: movie.id,
@@ -157,15 +225,6 @@ const suggestionKeywords = computed(() => {
     .slice(0, 8);
 });
 
-const toggleEmotion = (label: string) => {
-  const index = selectedEmotions.value.indexOf(label);
-  if (index >= 0) {
-    selectedEmotions.value.splice(index, 1);
-    return;
-  }
-  selectedEmotions.value.push(label);
-};
-
 const loadMovies = async () => {
   const res = await queryMoviesApi({ pageNo: 1, pageSize: 30, categoryName: genre.value });
   movieRows.value = res.data.code === 0 && res.data.data ? res.data.data.records : [];
@@ -185,9 +244,48 @@ const doSearch = async () => {
 const commitSearch = (value: string) => {
   const next = value.trim();
   if (!next) return;
+  searchMode.value = 'search';
   keyword.value = next;
   saveSearchHistory(next);
   void doSearch();
+};
+
+const askAi = async () => {
+  if (!aiForm.mood.trim() && !aiForm.keywords.trim() && aiForm.genres.length === 0) {
+    ElMessage.warning('先写一点想看的感觉或类型');
+    return;
+  }
+  try {
+    aiLoading.value = true;
+    const { data } = await movieAdviceApi({
+      mood: aiForm.mood,
+      genres: aiForm.genres,
+      keywords: aiForm.keywords,
+      durationPreference: aiForm.durationPreference,
+      audience: aiForm.audience
+    });
+    if (data.code !== 0 || !data.data) {
+      ElMessage.error(data.message || 'AI 选片失败');
+      return;
+    }
+    aiResult.value = data.data;
+    if (!data.data.aiAvailable) {
+      ElMessage.warning('DeepSeek 未配置或不可用，当前展示降级建议');
+    }
+  } catch (error) {
+    console.error(error);
+    ElMessage.error('AI 选片服务暂不可用');
+  } finally {
+    aiLoading.value = false;
+  }
+};
+
+const openAdvice = async (item: MovieAdviceItemVO) => {
+  if (item.movieId) {
+    await router.push(`/movies/${item.movieId}`);
+    return;
+  }
+  commitSearch(item.title);
 };
 
 const loadSearchHistory = () => {
@@ -221,6 +319,7 @@ const selectTag = (value: string) => {
 
 watch([genre], loadMovies);
 watch(keyword, () => {
+  if (searchMode.value !== 'search') return;
   if (searchTimer) {
     window.clearTimeout(searchTimer);
   }
@@ -240,233 +339,288 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.corridor {
+.search-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
 }
 
-.corridor-hero {
+.search-hero {
   display: grid;
-  grid-template-columns: 1fr 420px;
-  gap: 28px;
-  align-items: center;
-  min-height: 280px;
-  padding: 36px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+  gap: 40px;
+  align-items: end;
+  min-height: 360px;
+  padding: clamp(30px, 5vw, 58px);
   background:
-    linear-gradient(90deg, rgba(125,211,252,0.12) 1px, transparent 1px),
-    linear-gradient(135deg, rgba(255, 209, 102, 0.24), rgba(255, 255, 255, 0.95));
-  background-size: 88px 88px, auto;
+    linear-gradient(135deg, rgba(255,255,255,0.96), rgba(240,238,232,0.88)),
+    #f7f5f1;
+}
+
+.hero-copy h1 {
+  max-width: 680px;
+  margin: 18px 0 14px;
+  color: var(--dr-ink);
+  font-size: clamp(44px, 6vw, 82px);
+  line-height: 0.98;
+}
+
+.hero-copy p {
+  max-width: 620px;
+  color: var(--dr-muted);
+  font-size: 18px;
+  line-height: 1.8;
 }
 
 .kicker {
-  color: #9a3412;
+  color: var(--dr-accent);
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: 2px;
 }
 
-.corridor-hero h1 {
-  margin: 16px 0 12px;
-  font-size: 72px;
-  line-height: 1.05;
+.mode-card {
+  border: 1px solid rgba(18,20,23,0.1);
+  border-radius: 22px;
+  padding: 18px;
+  background: rgba(255,255,255,0.78);
+  box-shadow: var(--dr-shadow-soft);
 }
 
-.corridor-hero p {
-  max-width: 640px;
-  color: #667085;
-  line-height: 1.8;
+.mode-card :deep(.el-segmented) {
+  width: 100%;
+  margin-bottom: 16px;
 }
 
-.search-stack {
-  display: grid;
-  gap: 12px;
-}
-
-.search-line {
+.search-line,
+.ai-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
 }
 
-.hint-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.filter-panel {
+  padding: 24px;
 }
 
-.hint-row button {
-  border: 1px solid rgba(125,211,252,0.28);
-  border-radius: 999px;
-  padding: 8px 12px;
-  color: #cffafe;
-  background: rgba(125,211,252,0.08);
-  cursor: pointer;
-}
-
-.door-panel {
-  padding: 22px;
-}
-
-.door-row {
+.filter-row {
   display: grid;
-  grid-template-columns: 160px 160px minmax(220px, 1fr);
-  gap: 16px;
+  grid-template-columns: 180px 180px minmax(260px, 1fr);
+  gap: 18px;
   align-items: center;
 }
 
 .score-scale span {
   display: block;
-  margin-bottom: 6px;
-  color: var(--dream-text);
-  font-weight: 900;
+  margin-bottom: 8px;
+  color: var(--dr-muted);
+  font-size: 13px;
+  font-weight: 800;
 }
 
-.emotion-doors {
+.quick-row,
+.side-panel {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.quick-row {
   margin-top: 18px;
 }
 
-.emotion-doors button {
-  border: 1px solid color-mix(in srgb, var(--door) 58%, transparent);
+.quick-row button,
+.side-panel button {
+  border: 1px solid rgba(18,20,23,0.12);
   border-radius: 999px;
-  padding: 16px 18px;
-  color: var(--dream-text);
-  background: color-mix(in srgb, var(--door) 12%, #fff);
+  padding: 9px 13px;
+  color: var(--dr-ink);
+  background: #fff;
   cursor: pointer;
+  font-weight: 800;
+}
+
+.ai-workspace,
+.result-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.ai-form,
+.ai-result {
+  padding: 26px;
+}
+
+.provider {
+  border-radius: 999px;
+  padding: 7px 10px;
+  color: #fff;
+  background: #15171b;
+  font-size: 12px;
   font-weight: 900;
 }
 
-.emotion-doors button.active {
-  box-shadow: 0 0 28px color-mix(in srgb, var(--door) 48%, transparent);
-  transform: translateY(-4px);
-}
-
-.archive-layout {
+.advice-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
-  gap: 20px;
+  gap: 12px;
 }
 
-.archive-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.archive-card {
+.advice-card {
   display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 20px;
-  overflow: hidden;
-  border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 22px;
-  padding: 16px;
-  background: rgba(255,255,255,0.07);
-  transition: transform 0.2s ease, border-color 0.2s ease;
-}
-
-.archive-card:hover {
-  border-color: rgba(255,255,255,0.36);
-  transform: translateX(8px);
-}
-
-.archive-poster {
-  position: relative;
-}
-
-.archive-poster::before,
-.archive-poster::after {
-  content: "";
-  position: absolute;
-  left: -7px;
-  width: 7px;
-  height: 100%;
-  background: repeating-linear-gradient(180deg, rgba(255,255,255,0.6) 0 8px, transparent 8px 16px);
-}
-
-.archive-poster::after {
-  left: auto;
-  right: -7px;
-}
-
-.archive-card img {
-  width: 160px;
-  height: 210px;
-  border-radius: 14px;
-  object-fit: cover;
-}
-
-.archive-card h2 {
-  margin: 14px 0 10px;
-  font-size: 30px;
-}
-
-.archive-card p {
-  color: rgba(248,251,255,0.72);
-  line-height: 1.8;
-}
-
-.archive-card strong {
-  color: #fef3c7;
-}
-
-.side-map {
-  align-self: start;
-  padding: 22px;
-}
-
-.side-map h3 {
-  margin: 18px 0 12px;
-}
-
-.side-map h3:first-child {
-  margin-top: 0;
-}
-
-.side-map button {
-  display: inline-flex;
-  margin: 0 8px 10px 0;
-  border: 1px dashed rgba(253,230,138,0.45);
-  border-radius: 999px;
-  padding: 9px 12px;
-  color: #fef3c7;
-  background: rgba(253,230,138,0.08);
+  gap: 8px;
+  border: 1px solid rgba(18,20,23,0.1);
+  border-radius: 18px;
+  padding: 18px;
+  text-align: left;
+  color: var(--dr-ink);
+  background: #fff;
   cursor: pointer;
 }
 
-.side-map .clear-button {
-  border-style: solid;
-  color: #fecaca;
-  border-color: rgba(248,113,113,0.44);
-  background: rgba(248,113,113,0.08);
+.advice-card:hover {
+  border-color: rgba(199,165,109,0.7);
+  transform: translateY(-2px);
 }
 
-.empty-dream {
-  padding: 30px;
+.advice-card span,
+.advice-card em {
+  color: var(--dr-muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 900;
 }
 
-@media (max-width: 900px) {
-  .corridor-hero,
-  .door-row,
-  .archive-layout {
+.advice-card strong {
+  font-size: 22px;
+}
+
+.advice-card p {
+  margin: 0;
+  color: var(--dr-muted);
+  line-height: 1.7;
+}
+
+.tip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.tip-row span {
+  border-radius: 999px;
+  padding: 8px 10px;
+  color: #3d3428;
+  background: #efe6d7;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.empty-ai,
+.empty-state {
+  padding: 24px;
+  color: var(--dr-muted);
+}
+
+.empty-ai strong {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--dr-ink);
+  font-size: 20px;
+}
+
+.result-layout {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+.result-list {
+  display: grid;
+  gap: 14px;
+}
+
+.result-card {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 18px;
+  border: 1px solid rgba(18,20,23,0.1);
+  border-radius: 22px;
+  padding: 14px;
+  color: inherit;
+  background: rgba(255,255,255,0.82);
+  box-shadow: var(--dr-shadow-soft);
+}
+
+.poster {
+  overflow: hidden;
+  border-radius: 16px;
+  aspect-ratio: 2 / 3;
+  background: #ded8cc;
+}
+
+.poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.result-card span {
+  color: var(--dr-accent);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.result-card h2 {
+  margin: 8px 0 8px;
+  color: var(--dr-ink);
+  font-size: 24px;
+}
+
+.result-card p {
+  margin: 0 0 12px;
+  color: var(--dr-muted);
+  line-height: 1.7;
+}
+
+.result-card strong {
+  color: var(--dr-ink);
+}
+
+.side-panel {
+  position: sticky;
+  top: 96px;
+  flex-direction: column;
+  padding: 22px;
+}
+
+.side-panel h3 {
+  margin: 10px 0 0;
+  color: var(--dr-ink);
+  font-size: 15px;
+}
+
+.clear-button {
+  color: var(--dr-danger) !important;
+}
+
+@media (max-width: 980px) {
+  .search-hero,
+  .ai-workspace,
+  .result-layout,
+  .filter-row {
+    grid-template-columns: 1fr;
+  }
+
+  .search-line,
+  .ai-line {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 560px) {
-  .corridor-hero h1 {
-    font-size: 46px;
-  }
-
-  .archive-card {
-    grid-template-columns: 1fr;
-  }
-
-  .archive-card img {
-    width: 100%;
-    height: 250px;
+@media (max-width: 640px) {
+  .result-card {
+    grid-template-columns: 92px minmax(0, 1fr);
   }
 }
 </style>

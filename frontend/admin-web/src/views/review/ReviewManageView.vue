@@ -49,8 +49,9 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="发布时间" width="170" />
-        <el-table-column label="操作" width="190" fixed="right">
+        <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" :loading="aiLoadingId === row.reviewId" @click="summarizeReview(row.reviewId)">AI 摘要</el-button>
             <el-button link type="primary" :disabled="row.status === 1" @click="moderate(row.reviewId, 'APPROVE')">通过</el-button>
             <el-button link type="danger" :disabled="row.status === 2" @click="moderate(row.reviewId, 'REJECT')">驳回</el-button>
           </template>
@@ -66,14 +67,35 @@
         />
       </div>
     </el-card>
+
+    <el-drawer v-model="summaryVisible" title="AI 治理摘要" size="420px">
+      <div v-if="summary" class="summary-drawer">
+        <span :class="['risk-level', summary.riskLevel.toLowerCase()]">{{ riskText(summary.riskLevel) }}</span>
+        <h2>{{ summary.summary }}</h2>
+        <section>
+          <h3>风险原因</h3>
+          <p v-for="item in summary.riskReasons" :key="item">{{ item }}</p>
+        </section>
+        <section>
+          <h3>建议动作</h3>
+          <p>{{ summary.suggestedAction }}</p>
+        </section>
+        <section>
+          <h3>管理员备注</h3>
+          <p>{{ summary.adminNote }}</p>
+        </section>
+        <small>{{ summary.aiAvailable ? summary.model : 'DeepSeek 不可用，当前为降级摘要' }}</small>
+      </div>
+      <el-empty v-else description="暂无 AI 摘要" />
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { moderateReviewApi, queryAdminReviewsApi } from '@/api/modules/admin';
-import type { ReviewListItemVO } from '@/api/types';
+import { moderateReviewApi, moderationSummaryApi, queryAdminReviewsApi } from '@/api/modules/admin';
+import type { ModerationSummaryVO, ReviewListItemVO } from '@/api/types';
 
 const reviews = ref<ReviewListItemVO[]>([]);
 const loading = ref(false);
@@ -82,6 +104,9 @@ const statusFilter = ref<number | undefined>(0);
 const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
+const aiLoadingId = ref<number | null>(null);
+const summaryVisible = ref(false);
+const summary = ref<ModerationSummaryVO | null>(null);
 
 const spoilerCount = computed(() => reviews.value.filter((row) => row.spoiler).length);
 const pendingCount = computed(() => reviews.value.filter((row) => row.status === 0).length);
@@ -96,6 +121,13 @@ const statusType = (status: number) => {
   if (status === 1) return 'success';
   if (status === 2) return 'danger';
   return 'warning';
+};
+
+const riskText = (riskLevel: string) => {
+  if (riskLevel === 'HIGH') return '高风险';
+  if (riskLevel === 'MEDIUM') return '中风险';
+  if (riskLevel === 'LOW') return '低风险';
+  return riskLevel;
 };
 
 const loadReviews = async () => {
@@ -128,6 +160,27 @@ const moderate = async (reviewId: number, action: 'APPROVE' | 'REJECT') => {
   }
 };
 
+const summarizeReview = async (reviewId: number) => {
+  try {
+    aiLoadingId.value = reviewId;
+    const { data } = await moderationSummaryApi({ reviewId });
+    if (data.code !== 0 || !data.data) {
+      ElMessage.error(data.message || 'AI 摘要生成失败');
+      return;
+    }
+    summary.value = data.data;
+    summaryVisible.value = true;
+    if (!data.data.aiAvailable) {
+      ElMessage.warning('DeepSeek 未配置或不可用，当前展示降级摘要');
+    }
+  } catch (error) {
+    console.error(error);
+    ElMessage.error('AI 摘要服务暂不可用');
+  } finally {
+    aiLoadingId.value = null;
+  }
+};
+
 onMounted(loadReviews);
 </script>
 
@@ -154,13 +207,13 @@ onMounted(loadReviews);
 }
 
 .summary-card span {
-  color: rgba(234,244,255,0.62);
+  color: var(--admin-muted);
 }
 
 .summary-card strong {
   display: block;
   margin-top: 10px;
-  color: #fff;
+  color: var(--admin-text);
   font-size: 30px;
 }
 
@@ -174,19 +227,19 @@ onMounted(loadReviews);
 }
 
 .table-card :deep(.el-table) {
-  --el-table-bg-color: transparent;
-  --el-table-tr-bg-color: transparent;
-  --el-table-header-bg-color: rgba(125,211,252,0.08);
-  --el-table-text-color: #eaf4ff;
-  --el-table-header-text-color: #fff;
-  --el-table-border-color: rgba(125,211,252,0.14);
+  --el-table-bg-color: rgba(255,255,255,0.82);
+  --el-table-tr-bg-color: rgba(255,255,255,0.82);
+  --el-table-header-bg-color: #f0eee8;
+  --el-table-text-color: var(--admin-text);
+  --el-table-header-text-color: var(--admin-muted);
+  --el-table-border-color: var(--admin-line);
 }
 
 .content-preview {
   display: -webkit-box;
   overflow: hidden;
   margin: 8px 0 0;
-  color: rgba(234,244,255,0.66);
+  color: var(--admin-muted);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
@@ -195,6 +248,55 @@ onMounted(loadReviews);
   display: flex;
   justify-content: center;
   margin-top: 18px;
+}
+
+.summary-drawer {
+  display: grid;
+  gap: 18px;
+}
+
+.summary-drawer h2 {
+  margin: 0;
+  color: var(--admin-text);
+  line-height: 1.4;
+}
+
+.summary-drawer section {
+  border: 1px solid rgba(21,23,27,0.08);
+  border-radius: 16px;
+  padding: 14px;
+  background: #f7f5f1;
+}
+
+.summary-drawer h3 {
+  margin: 0 0 8px;
+  color: var(--admin-text);
+  font-size: 15px;
+}
+
+.summary-drawer p {
+  margin: 6px 0;
+  color: var(--admin-muted);
+  line-height: 1.7;
+}
+
+.risk-level {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 8px 12px;
+  color: #fff;
+  background: var(--admin-green);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.risk-level.high {
+  background: var(--admin-red);
+}
+
+.risk-level.medium {
+  color: #3f2c00;
+  background: var(--admin-yellow);
 }
 
 @media (max-width: 760px) {

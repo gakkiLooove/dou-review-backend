@@ -67,6 +67,11 @@ spring:
               order: 70
               predicates:
                 - Path=/api/v1/admin/dashboard,/api/v1/admin/dashboard/**,/api/v1/admin/users,/api/v1/admin/users/**,/api/v1/admin/permissions,/api/v1/admin/permissions/**,/api/v1/admin/logs,/api/v1/admin/logs/**,/api/v1/admin/reports,/api/v1/admin/reports/**,/api/v1/admin/config,/api/v1/admin/config/**,/api/v1/admin/analytics,/api/v1/admin/analytics/**
+            - id: ai-service
+              uri: lb://dou-review-ai-service
+              order: 80
+              predicates:
+                - Path=/api/v1/user/ai,/api/v1/user/ai/**,/api/v1/admin/ai,/api/v1/admin/ai/**
 security:
   jwt:
     secret: ${SECURITY_JWT_SECRET:change-this-secret-key-change-this-secret-key}
