@@ -18,7 +18,7 @@
 ```
 
 ## 3. Gateway Compatibility
-Spring Cloud Stage 1 keeps the public HTTP contract stable. The frontend continues to call `/api/v1/**`; Gateway performs routing without changing Axios `baseURL`.
+The Spring Cloud version keeps the public HTTP contract stable. The frontend continues to call `/api/v1/**`; Gateway performs routing without changing Axios `baseURL`.
 
 - Gateway entry: `http://127.0.0.1:8080`
 - Auth service: `dou-review-auth-service`, port `8081`
@@ -28,7 +28,6 @@ Spring Cloud Stage 1 keeps the public HTTP contract stable. The frontend continu
 - Search service: `dou-review-search-service`, port `8085`
 - Recommend service: `dou-review-recommend-service`, port `8086`
 - Admin service: `dou-review-admin-service`, port `8087`
-- Monolith fallback: `backend/dou-review-server`, port `8090`
 - Gateway injects trusted downstream headers after JWT validation:
   - `X-User-Id`
   - `X-Role-Code`
@@ -50,6 +49,7 @@ Current Cloud route ownership:
 - `GET/PUT /api/v1/admin/reviews/**` -> review-service
 - `POST/DELETE /api/v1/user/interactions/**` -> interaction-service
 - `POST /api/v1/user/reports` -> interaction-service
+- `GET/PUT /api/v1/user/notifications/**` -> interaction-service
 - `GET /api/v1/user/search` -> search-service
 - `POST /api/v1/admin/search/reindex` -> search-service
 - `GET /api/v1/user/recommendations` -> recommend-service
@@ -60,7 +60,7 @@ Current Cloud route ownership:
 - `GET/PUT /api/v1/admin/reports/**` -> admin-service
 - `GET /api/v1/admin/config/**` -> admin-service
 - `GET /api/v1/admin/analytics/**` -> admin-service
-- Unmigrated `/api/v1/**` APIs -> monolith fallback
+- Unmatched `/api/v1/**` APIs are not routed; new APIs must be explicitly owned by a Cloud service and Gateway route.
 
 ## 4. User-Side APIs
 - `POST /api/v1/user/auth/register`
@@ -90,7 +90,7 @@ Current Cloud route ownership:
 - `GET /api/v1/user/notifications`
 - `GET /api/v1/user/notifications/unread-count`
 - `PUT /api/v1/user/notifications/{id}/read`
-  - Notification read APIs remain on the monolith fallback during the admin-service stage.
+  - Notification read APIs are served by interaction-service.
 
 ## 5. Admin-Side APIs
 - `GET /api/v1/admin/dashboard/metrics`

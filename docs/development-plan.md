@@ -45,18 +45,18 @@
 
 ## Phase I: Spring Cloud Distributed Upgrade
 - Goal: evolve the completed monolith into a Spring Cloud distributed graduation-design version while keeping the existing frontend and demo flows available.
-- Strategy: keep `backend/dou-review-server` as migration fallback and add `backend/dou-review-cloud` as the distributed target.
+- Strategy: keep `backend/dou-review-server` as a historical comparison project and use `backend/dou-review-cloud` as the distributed runtime target.
 - Stage 1 scope:
   - Create Cloud parent project with Spring Boot `3.5.0`, Spring Cloud `2025.0.0`, and Spring Cloud Alibaba `2025.0.0.0`.
   - Add `dou-review-common`, `dou-review-gateway`, `dou-review-auth-service`, and `dou-review-content-service`.
   - Route login/register/SMS/auth profile APIs to auth-service.
   - Route movie list/detail/admin movie APIs to content-service.
-  - Route unmigrated `/api/v1/**` APIs to the monolith fallback on `8090`.
+  - Early migration stages temporarily routed unmigrated `/api/v1/**` APIs to the monolith fallback on `8090`.
   - Register Gateway/auth/content in Nacos and keep shared `dou_review` database access for the first migration stage.
 - Stage 2 progress:
   - Added `dou-review-review-service` on port `8083` and migrated review publish/detail, movie review list, comments, and admin review moderation routes.
   - Added `dou-review-interaction-service` on port `8084` and migrated like, favorite, follow, and user report submission routes.
-  - Gateway now routes review and interaction APIs to Cloud services while keeping search, recommendation, notification, dashboard, permissions, logs, and remaining admin governance APIs on monolith fallback.
+  - Gateway routed review and interaction APIs to Cloud services while later stages completed search, recommendation, admin governance, and notification migration.
   - Nacos service discovery now includes Gateway, auth-service, content-service, review-service, and interaction-service.
 - Stage 3 progress:
   - Added `dou-review-search-service` on port `8085` and migrated user search plus admin Elasticsearch index rebuild.
@@ -67,5 +67,9 @@
   - Added `dou-review-admin-service` on port `8087` and migrated dashboard metrics, admin user management, permissions, logs, reports, sensitive-word config query, and analytics overview.
   - Report decisions now call review-service through OpenFeign for review rejection and publish `REPORT_DECIDED` events for downstream search synchronization.
   - Nacos service discovery now includes eight Cloud services.
+- Stage 5 progress:
+  - Migrated user notification list, unread count, and mark-read APIs into `dou-review-interaction-service`.
+  - Removed the broad Gateway monolith fallback route; all frontend `/api/v1/**` calls must now be explicitly routed to Cloud services.
+  - The monolith is retained for code comparison and rollback reference, not as a required runtime process.
 - Next stages:
-  - Move user notification query/read APIs out of monolith fallback.
+  - Run a full frontend demo pass through Gateway and fix any page-level integration defects.

@@ -5,7 +5,7 @@
   - `frontend/user-web` (Vue3 + Vite + Element Plus + Pinia + Router + Axios)
   - `frontend/admin-web` (same stack, independent module)
 - Backend:
-  - `backend/dou-review-server` (Spring Boot monolith, migration fallback)
+  - `backend/dou-review-server` (Spring Boot monolith, retained as a historical comparison project)
   - `backend/dou-review-cloud` (Spring Cloud distributed target)
     - `dou-review-common`
     - `dou-review-gateway`
@@ -33,7 +33,6 @@ flowchart LR
   Gateway --> Search["dou-review-search-service :8085"]
   Gateway --> Recommend["dou-review-recommend-service :8086"]
   Gateway --> Admin["dou-review-admin-service :8087"]
-  Gateway --> Monolith["dou-review-server fallback :8090"]
   Auth --> MySQL[("MySQL dou_review")]
   Content --> MySQL
   Review --> MySQL
@@ -69,11 +68,11 @@ flowchart LR
 - `dou-review-auth-service` owns login, register, SMS code login, refresh token, logout, `/auth/me`, and profile update.
 - `dou-review-content-service` owns user movie list/detail and admin movie CRUD/status operations.
 - `dou-review-review-service` owns review publish/detail, movie review list, comments, and admin review moderation.
-- `dou-review-interaction-service` owns like, favorite, follow, and user report submission.
+- `dou-review-interaction-service` owns like, favorite, follow, user report submission, and user notification read APIs.
 - `dou-review-search-service` owns user search, admin index rebuild, and asynchronous Elasticsearch index sync.
 - `dou-review-recommend-service` owns recommendation query and asynchronous recommendation feedback persistence.
 - `dou-review-admin-service` owns dashboard metrics, admin user management, permissions, operation logs, report decisions, sensitive-word config query, and analytics overview.
-- Unmigrated `/api/v1/**` APIs are routed to the old monolith running on `8090`, so the demo remains available during migration.
+- Gateway no longer has a broad monolith fallback route. Every public `/api/v1/**` API used by the frontend must be explicitly routed to a Cloud service.
 - Stage 1 uses the existing shared `dou_review` database. The service boundary is enforced in code and documentation first; schema splitting is deferred.
 
 ## 3. Backend Layering
