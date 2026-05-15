@@ -1,9 +1,9 @@
 <template>
   <div class="ticket-register">
     <section class="register-card dream-panel">
-      <span class="kicker">DREAM TICKET</span>
-      <h1>领取梦票</h1>
-      <p>注册后你会以普通观众身份进入梦境影院，管理员账号由系统预置。</p>
+      <span class="kicker">JOIN US</span>
+      <h1>创建豆影账号</h1>
+      <p>注册后你会以普通用户身份进入电影社区，管理员账号由系统预置。</p>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item label="手机号" prop="mobile">
@@ -27,11 +27,11 @@
           <el-input v-model="form.confirmPassword" type="password" show-password placeholder="再次输入密码" />
         </el-form-item>
         <button type="button" class="register-beam" :disabled="loading" @click="submit">
-          {{ loading ? '正在打印梦票...' : '打印我的梦票' }}
+          {{ loading ? '正在创建账号...' : '创建我的账号' }}
         </button>
       </el-form>
 
-      <RouterLink class="back-login" to="/login">已有梦票，返回星门</RouterLink>
+      <RouterLink class="back-login" to="/login">已有账号，返回登录</RouterLink>
     </section>
   </div>
 </template>
@@ -139,7 +139,7 @@ const submit = async () => {
       ElMessage.error(res.data.message || '注册失败');
       return;
     }
-    ElMessage.success('梦票已打印');
+    ElMessage.success('账号已创建');
     await redirectByRole(res.data.data);
   } finally {
     loading.value = false;

@@ -35,17 +35,19 @@ const goBack = async () => {
   align-items: center;
   align-self: flex-start;
   gap: 6px;
-  border: 1px solid rgba(255,255,255,0.18);
+  border: 1px solid rgba(36,48,71,0.12);
   border-radius: 999px;
   padding: 9px 14px;
-  color: #ecfeff;
-  background: rgba(255,255,255,0.08);
+  color: var(--dr-blue);
+  background: #fff;
   cursor: pointer;
   font-weight: 800;
+  box-shadow: 0 10px 24px rgba(36,48,71,0.08);
 }
 
 .page-back-button:hover {
-  border-color: rgba(125,211,252,0.5);
-  background: rgba(125,211,252,0.14);
+  color: var(--dr-orange);
+  border-color: rgba(255,122,69,0.28);
+  background: #fff7ee;
 }
 </style>

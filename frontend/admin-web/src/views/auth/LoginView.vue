@@ -27,9 +27,9 @@ onMounted(goLogin);
   place-items: center;
   padding: 24px;
   background:
-    radial-gradient(circle at 24% 18%, rgba(125,211,252,0.18), transparent 30%),
-    radial-gradient(circle at 78% 12%, rgba(134,239,172,0.12), transparent 28%),
-    #070b15;
+    radial-gradient(circle at 24% 18%, rgba(47,128,237,0.16), transparent 30%),
+    radial-gradient(circle at 78% 12%, rgba(255,138,61,0.14), transparent 28%),
+    #f5f7fb;
 }
 
 .redirect-card {
@@ -38,21 +38,21 @@ onMounted(goLogin);
 }
 
 .redirect-card > span {
-  color: #7dd3fc;
+  color: var(--admin-blue);
   font-weight: 900;
   letter-spacing: 2px;
 }
 
 .redirect-card h1 {
   margin: 16px 0 12px;
-  color: #fff;
+  color: var(--admin-text);
   font-size: clamp(34px, 6vw, 58px);
   line-height: 1;
 }
 
 .redirect-card p {
   margin: 0 0 24px;
-  color: rgba(234,244,255,0.72);
+  color: var(--admin-muted);
   line-height: 1.8;
 }
 </style>

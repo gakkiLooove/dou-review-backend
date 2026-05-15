@@ -3,7 +3,7 @@
     <el-header class="header">
       <RouterLink to="/" class="brand">
         <span class="brand-mark">DR</span>
-        <span>梦境影院</span>
+        <span>豆影时光</span>
       </RouterLink>
       <el-menu class="nav" mode="horizontal" :default-active="activePath" :ellipsis="false" router>
         <el-menu-item index="/">首页</el-menu-item>
@@ -13,11 +13,11 @@
       </el-menu>
       <div class="header-actions">
         <RouterLink to="/profile" class="profile-entry">
-          <span class="viewer-name">{{ authStore.userInfo?.nickname || '梦境观众' }}</span>
+          <span class="viewer-name">{{ authStore.userInfo?.nickname || '观影用户' }}</span>
           <span class="profile-label">我的</span>
         </RouterLink>
-        <el-button class="write-btn" type="primary" @click="$router.push('/reviews/new')">造梦</el-button>
-        <button class="logout-btn" type="button" @click="logout">离场</button>
+        <el-button class="write-btn" type="primary" @click="$router.push('/reviews/new')">写影评</el-button>
+        <button class="logout-btn" type="button" @click="logout">退出</button>
       </div>
     </el-header>
     <el-main>
@@ -60,6 +60,7 @@ const logout = async () => {
 .layout {
   min-height: 100vh;
 }
+
 .header {
   position: sticky;
   top: 0;
@@ -70,10 +71,12 @@ const logout = async () => {
   justify-content: center;
   height: 72px;
   padding: 0 32px;
-  background: rgba(9, 8, 20, 0.72);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, 0.88);
+  border-bottom: 1px solid rgba(36, 48, 71, 0.08);
+  box-shadow: 0 12px 34px rgba(36, 48, 71, 0.08);
+  backdrop-filter: blur(16px);
 }
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -81,20 +84,22 @@ const logout = async () => {
   margin-right: auto;
   font-weight: 700;
   font-size: 18px;
-  color: #fff;
+  color: var(--dr-text);
   white-space: nowrap;
 }
+
 .brand-mark {
   display: grid;
   width: 34px;
   height: 34px;
   place-items: center;
-  border-radius: 50%;
-  color: #090814;
-  background: radial-gradient(circle at 30% 20%, #fff, #7dd3fc 68%);
-  box-shadow: 0 0 28px rgba(125, 211, 252, 0.7);
+  border-radius: 13px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--dr-orange), var(--dr-pink));
+  box-shadow: 0 10px 24px rgba(255, 122, 69, 0.24);
   font-size: 13px;
 }
+
 .nav {
   flex: 0 1 auto;
   max-width: min(520px, 44vw);
@@ -108,20 +113,26 @@ const logout = async () => {
 }
 .nav :deep(.el-menu-item) {
   flex: 0 0 auto;
-  color: rgba(248, 251, 255, 0.7);
+  height: 42px;
+  color: var(--dr-muted);
   border-bottom: 0;
-}
-.nav :deep(.el-menu-item.is-active),
-.nav :deep(.el-menu-item:hover) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
-}
-.write-btn {
-  border: 0;
-  background: linear-gradient(135deg, #7dd3fc, #f0abfc);
-  color: #090814;
   font-weight: 800;
 }
+
+.nav :deep(.el-menu-item.is-active),
+.nav :deep(.el-menu-item:hover) {
+  color: var(--dr-orange);
+  background: rgba(255, 122, 69, 0.08);
+  border-radius: 999px;
+}
+
+.write-btn {
+  border: 0;
+  background: linear-gradient(135deg, var(--dr-orange), var(--dr-pink));
+  color: #fff;
+  font-weight: 800;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -132,17 +143,19 @@ const logout = async () => {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(36, 48, 71, 0.1);
   border-radius: 999px;
   padding: 7px 10px;
-  color: rgba(248, 251, 255, 0.78);
-  background: rgba(255, 255, 255, 0.07);
+  color: var(--dr-text);
+  background: #fff;
 }
+
 .profile-entry:hover {
-  color: #fff;
-  border-color: rgba(125, 211, 252, 0.42);
-  background: rgba(125, 211, 252, 0.12);
+  color: var(--dr-orange);
+  border-color: rgba(255, 122, 69, 0.28);
+  background: #fff7ee;
 }
+
 .viewer-name {
   max-width: 120px;
   overflow: hidden;
@@ -152,22 +165,25 @@ const logout = async () => {
   white-space: nowrap;
 }
 .profile-label {
-  color: #cffafe;
+  color: var(--dr-orange);
   font-size: 13px;
   font-weight: 900;
 }
+
 .logout-btn {
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(36, 48, 71, 0.12);
   border-radius: 999px;
   padding: 8px 13px;
-  color: #fef3c7;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--dr-muted);
+  background: #fff;
   cursor: pointer;
   font-weight: 800;
 }
+
 .logout-btn:hover {
-  border-color: rgba(253, 230, 138, 0.5);
-  background: rgba(253, 230, 138, 0.12);
+  color: var(--dr-orange);
+  border-color: rgba(255, 122, 69, 0.28);
+  background: #fff7ee;
 }
 :deep(.el-main) {
   padding: 30px 0 64px;

@@ -2,11 +2,11 @@
   <div class="film-library page-shell">
     <section class="library-head dream-panel">
       <div>
-        <span class="kicker">FILM VAULT</span>
-        <h1>胶片库</h1>
-        <p>这里不是商品列表，是一排等待被点亮的梦境胶片。</p>
+        <span class="kicker">MOVIE LIBRARY</span>
+        <h1>电影库</h1>
+        <p>按类型、评分和热度浏览电影，快速找到下一部想看的片子。</p>
       </div>
-      <el-input v-model="keyword" placeholder="寻找一卷胶片" clearable />
+      <el-input v-model="keyword" placeholder="搜索电影名称" clearable />
     </section>
 
     <section class="library-tools dream-panel">
@@ -28,7 +28,7 @@
       <RouterLink v-for="movie in movies" :key="movie.id" :to="`/movies/${movie.id}`" class="vault-card">
         <img :src="movie.poster" :alt="movie.title" />
         <div class="vault-info">
-          <span>{{ movie.emotionLabel }} 房间</span>
+          <span>{{ movie.emotionLabel }} 推荐</span>
           <h2>{{ movie.title }}</h2>
           <p>{{ movie.quote }}</p>
           <strong>{{ movie.genre.join(' / ') }} · ★ {{ movie.rating }}</strong>

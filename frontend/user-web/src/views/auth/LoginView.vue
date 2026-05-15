@@ -6,15 +6,15 @@
       <div class="gate-core">DR</div>
       <div class="floating-ticket ticket">
         <span>TONIGHT</span>
-        <strong>梦境影院</strong>
-        <p>登录后，系统会根据角色把你送往对应放映厅。</p>
+        <strong>豆影时光</strong>
+        <p>登录后按角色进入用户社区或管理后台。</p>
       </div>
     </div>
 
     <section class="auth-panel dream-panel">
-      <span class="kicker">STARGATE LOGIN</span>
-      <h1>星门登录</h1>
-      <p>观众进入梦境影院，审核员与管理员进入放映后台。</p>
+      <span class="kicker">WELCOME BACK</span>
+      <h1>欢迎回来</h1>
+      <p>登录后可以写影评、收藏好片；管理员会自动进入后台工作台。</p>
 
       <div class="login-mode-switch" role="tablist" aria-label="登录方式">
         <button
@@ -53,12 +53,12 @@
           </div>
         </el-form-item>
         <button type="button" class="login-beam" :disabled="loading" @click="submit">
-          {{ loading ? '星门校验中...' : loginMode === 'password' ? '穿过星门' : '验证码登录' }}
+          {{ loading ? '正在登录...' : loginMode === 'password' ? '进入豆影时光' : '验证码登录' }}
         </button>
       </el-form>
 
       <div class="auth-links">
-        <RouterLink to="/register">还没有梦票？去领取</RouterLink>
+        <RouterLink to="/register">还没有账号？立即注册</RouterLink>
       </div>
     </section>
   </div>

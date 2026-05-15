@@ -5,22 +5,22 @@
       <div class="beam" />
       <div class="screen-card">
         <img :src="movie.poster" :alt="movie.title" />
-        <span>SCREEN {{ movie.id }}</span>
+        <span>MOVIE {{ movie.id }}</span>
       </div>
       <div class="clapboard">
-        <span class="emotion-chip">{{ movie.emotionLabel }} 放映间</span>
+        <span class="emotion-chip">{{ movie.emotionLabel }}</span>
         <h1>{{ movie.title }}</h1>
         <p class="original">{{ movie.originalTitle }} · {{ movie.director }}</p>
         <p>{{ movie.synopsis }}</p>
         <div class="ticket-row">
-          <div class="ticket mini-ticket"><strong>{{ movie.rating }}</strong><span>梦境评分</span></div>
-          <div class="ticket mini-ticket"><strong>{{ movie.heat.toLocaleString() }}</strong><span>萤火热度</span></div>
-          <div class="ticket mini-ticket"><strong>{{ movie.year }}</strong><span>胶片年份</span></div>
+          <div class="ticket mini-ticket"><strong>{{ movie.rating }}</strong><span>电影评分</span></div>
+          <div class="ticket mini-ticket"><strong>{{ movie.heat.toLocaleString() }}</strong><span>互动热度</span></div>
+          <div class="ticket mini-ticket"><strong>{{ movie.year }}</strong><span>上映年份</span></div>
         </div>
         <div class="actions">
-          <button class="primary-dream" @click="$router.push(`/reviews/new?movieId=${movie.id}`)">写下梦票</button>
-          <button class="ghost-dream">寄存片段</button>
-          <button class="ghost-dream">点亮银幕</button>
+          <button class="primary-dream" @click="$router.push(`/reviews/new?movieId=${movie.id}`)">写影评</button>
+          <button class="ghost-dream" @click="saveMovie">加入片单</button>
+          <button class="ghost-dream" @click="scrollToReviews">查看影评</button>
         </div>
       </div>
     </section>
@@ -29,8 +29,8 @@
       <div class="dream-panel orbit-panel">
         <div class="section-title compact">
           <div>
-            <h2>情绪星盘</h2>
-            <p>影评里的情绪像星座一样聚合</p>
+            <h2>类型与情绪</h2>
+            <p>根据电影标签和影评反馈生成展示图</p>
           </div>
         </div>
         <div class="chart-shell">
@@ -40,24 +40,24 @@
       <div class="dream-panel orbit-panel ripple-card">
         <div class="section-title compact">
           <div>
-            <h2>梦境波纹</h2>
-            <p>评分不是数字，是离场后的回声</p>
+          <h2>评分分布</h2>
+          <p>观众评分区间一目了然</p>
           </div>
         </div>
         <BaseChart :option="ratingOption" />
       </div>
     </section>
 
-    <section class="comment-wall">
+    <section ref="reviewSectionRef" class="comment-wall">
       <div class="section-title">
         <div>
-          <h2>观众留言墙</h2>
-          <p>便签、剧透封条和长评碎片</p>
+          <h2>影评精选</h2>
+          <p>来自用户的短评和长评内容</p>
         </div>
       </div>
       <div class="wall-grid">
         <article v-for="(review, index) in movieReviews" :key="review.id" class="wall-note" :class="{ spoiler: review.spoiler }">
-          <div class="tape">{{ review.spoiler ? '剧透封条' : '离场便签' }}</div>
+          <div class="tape">{{ review.spoiler ? '剧透封条' : '观影便签' }}</div>
           <strong>{{ review.author }}</strong>
           <h3>{{ review.title }}</h3>
           <p>{{ review.spoiler ? review.excerpt : review.content }}</p>
@@ -73,8 +73,8 @@
     <section class="next-dream dream-panel">
       <div class="section-title compact">
         <div>
-          <h2>下一场梦境</h2>
-          <p>胶片轨道会把你带向相邻情绪</p>
+          <h2>相似推荐</h2>
+          <p>继续浏览评分较高的电影</p>
         </div>
       </div>
       <div class="film-track">
@@ -94,6 +94,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { ElMessage } from 'element-plus';
 import BaseChart from '@/components/BaseChart.vue';
 import PageBackButton from '@/components/PageBackButton.vue';
 import { queryMoviesApi, getMovieDetailApi, queryMovieReviewsApi } from '@/api/modules/movie';
@@ -104,6 +105,7 @@ const route = useRoute();
 const movieDetail = ref<MovieDetailVO | null>(null);
 const reviewRows = ref<ReviewListItemVO[]>([]);
 const relatedRows = ref<MovieListItemVO[]>([]);
+const reviewSectionRef = ref<HTMLElement>();
 
 const movie = computed(() => {
   const source = movieDetail.value ?? { ...fallbackMovie, directors: [], actors: [] };
@@ -155,12 +157,12 @@ const ratingDistribution = computed(() => {
 });
 
 const emotionOption = computed<Record<string, unknown>>(() => ({
-  color: ['#7dd3fc'],
+  color: ['#2f80ed'],
   radar: {
-    splitArea: { areaStyle: { color: ['rgba(125,211,252,0.06)', 'rgba(240,171,252,0.04)'] } },
-    axisName: { color: '#e0f2fe' },
-    splitLine: { lineStyle: { color: 'rgba(255,255,255,0.18)' } },
-    axisLine: { lineStyle: { color: 'rgba(255,255,255,0.16)' } },
+    splitArea: { areaStyle: { color: ['rgba(47,128,237,0.06)', 'rgba(255,122,69,0.04)'] } },
+    axisName: { color: '#243047' },
+    splitLine: { lineStyle: { color: 'rgba(36,48,71,0.12)' } },
+    axisLine: { lineStyle: { color: 'rgba(36,48,71,0.12)' } },
     indicator: emotionStats.value.map((item) => ({ name: item.name, max: 35 })),
     radius: '64%'
   },
@@ -168,11 +170,11 @@ const emotionOption = computed<Record<string, unknown>>(() => ({
 }));
 
 const ratingOption = computed<Record<string, unknown>>(() => ({
-  color: ['#fde68a', '#f0abfc'],
+  color: ['#ffd166', '#ff6b9d'],
   tooltip: { trigger: 'axis' },
   grid: { left: 36, right: 12, top: 24, bottom: 28 },
-  xAxis: { type: 'category', data: ratingDistribution.value.map((item) => item.name), axisLabel: { color: '#e0f2fe' } },
-  yAxis: { type: 'value', axisLabel: { color: '#e0f2fe' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } } },
+  xAxis: { type: 'category', data: ratingDistribution.value.map((item) => item.name), axisLabel: { color: '#667085' } },
+  yAxis: { type: 'value', axisLabel: { color: '#667085' }, splitLine: { lineStyle: { color: 'rgba(36,48,71,0.08)' } } },
   series: [{ type: 'bar', data: ratingDistribution.value.map((item) => item.value), barWidth: 28, borderRadius: 12 }]
 }));
 
@@ -186,6 +188,27 @@ const loadDetail = async () => {
   movieDetail.value = detailRes.data.code === 0 ? detailRes.data.data : null;
   reviewRows.value = reviewRes.data.code === 0 && reviewRes.data.data ? reviewRes.data.data.records : [];
   relatedRows.value = relatedRes.data.code === 0 && relatedRes.data.data ? relatedRes.data.data.records : [];
+};
+
+const saveMovie = () => {
+  const key = 'dou-review-saved-movies';
+  const current = {
+    id: movie.value.id,
+    title: movie.value.title,
+    poster: movie.value.poster,
+    savedAt: new Date().toISOString()
+  };
+  try {
+    const rows = JSON.parse(localStorage.getItem(key) || '[]') as Array<{ id: number }>;
+    localStorage.setItem(key, JSON.stringify([current, ...rows.filter((item) => item.id !== current.id)].slice(0, 12)));
+    ElMessage.success('已加入本机片单');
+  } catch {
+    ElMessage.error('片单保存失败');
+  }
+};
+
+const scrollToReviews = () => {
+  reviewSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 watch(() => route.params.id, loadDetail);

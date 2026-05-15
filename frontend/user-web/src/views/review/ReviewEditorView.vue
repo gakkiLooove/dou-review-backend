@@ -3,28 +3,28 @@
     <PageBackButton label="返回上一层" :fallback="editorFallback" />
     <section class="workbench dream-panel">
       <div class="bench-title">
-        <span class="kicker">DREAM MAKER DESK</span>
-        <h1>造梦台</h1>
-        <p>把一场电影拆成光、心跳、剧透封条和一张能被别人收藏的梦票。</p>
+        <span class="kicker">REVIEW DESK</span>
+        <h1>写影评</h1>
+        <p>记录电影里的镜头、情绪和观点，发布后进入审核流程。</p>
       </div>
-      <button class="primary-dream" @click="submitReview">投递到放映室</button>
+      <button class="primary-dream" @click="submitReview">提交影评</button>
     </section>
 
     <section class="editor-grid">
       <el-form class="manuscript" label-position="top">
         <div class="paper-holes" />
-        <el-form-item label="选择今晚的银幕">
+        <el-form-item label="选择电影">
           <el-select v-model="form.movieId" filterable>
             <el-option v-for="movie in movies" :key="movie.id" :label="movie.title" :value="movie.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="梦票标题">
-          <el-input v-model="form.title" maxlength="36" show-word-limit placeholder="给这场梦境起一个名字" />
+        <el-form-item label="影评标题">
+          <el-input v-model="form.title" maxlength="36" show-word-limit placeholder="给这篇影评起一个清楚的标题" />
         </el-form-item>
-        <el-form-item label="心跳评分">
+        <el-form-item label="电影评分">
           <el-rate v-model="form.rating" :max="10" show-score />
         </el-form-item>
-        <el-form-item label="情绪颜料盘">
+        <el-form-item label="情绪标签">
           <div class="paint-box">
             <button
               v-for="emotion in emotionOptions"
@@ -38,18 +38,18 @@
             </button>
           </div>
         </el-form-item>
-        <el-form-item label="梦境正文">
+        <el-form-item label="影评正文">
           <el-input
             v-model="form.content"
             type="textarea"
             :rows="12"
             maxlength="1800"
             show-word-limit
-            placeholder="从一个最像梦的镜头写起：颜色、声音、人物沉默、你离场后的感觉。"
+            placeholder="可以从一个具体镜头写起：人物、声音、画面、情绪，以及你为什么推荐或不推荐。"
           />
         </el-form-item>
         <div class="switch-row">
-          <el-switch v-model="form.spoiler" active-text="贴上剧透封条" inactive-text="开放放映" />
+          <el-switch v-model="form.spoiler" active-text="包含剧透" inactive-text="无剧透" />
           <el-radio-group v-model="form.visibility">
             <el-radio-button label="公开" />
             <el-radio-button label="仅关注者" />
@@ -69,7 +69,7 @@
               <strong>★ {{ form.rating || selectedMovie.rating }}</strong>
             </div>
           </div>
-          <h2>{{ form.title || '未命名梦票' }}</h2>
+          <h2>{{ form.title || '未命名影评' }}</h2>
           <div v-if="form.spoiler" class="spoiler-strip">SPOILER SEALED</div>
           <p>{{ form.content || '放映预览会在这里生成。它应该像一张带着折痕的票，而不是普通表单预览。' }}</p>
         </div>
@@ -157,14 +157,14 @@ const movies = computed<MovieOption[]>(() => (movieRows.value.length ? movieRows
 const selectedMovie = computed(() => movies.value.find((movie) => movie.id === form.movieId) ?? movies.value[0]);
 const editorFallback = computed(() => (form.movieId ? `/movies/${form.movieId}` : '/movies'));
 const checks = computed(() => [
-  { label: '标题像一张能被捡起的票', pass: form.title.length >= 8 },
-  { label: '正文足够让人听见你的离场回声', pass: form.content.length >= 80 },
-  { label: '至少混入一种情绪颜料', pass: form.emotions.length > 0 },
+  { label: '标题清楚表达观点', pass: form.title.length >= 8 },
+  { label: '正文有足够细节支撑判断', pass: form.content.length >= 80 },
+  { label: '至少选择一种观影情绪', pass: form.emotions.length > 0 },
   { label: '剧透封条状态已确认', pass: true }
 ]);
 const inspiration = computed(() => {
   const emotion = form.emotions[0] || selectedMovie.value.emotionLabel;
-  return `试着从“${emotion}”出发，写一个具体镜头，再写它为什么让你在离场后还记得。`;
+  return `试着从“${emotion}”出发，写一个具体镜头，再写它为什么值得被记住。`;
 });
 
 const toggleEmotion = (label: string) => {
@@ -188,6 +188,7 @@ const submitReview = async () => {
   const decoratedContent = [
     form.title ? `《${form.title}》` : '',
     form.emotions.length ? `情绪：${form.emotions.join('、')}` : '',
+    `可见性：${form.visibility}`,
     form.content
   ].filter(Boolean).join('\n\n');
   const res = await createReviewApi({
@@ -201,7 +202,7 @@ const submitReview = async () => {
     return;
   }
   rememberSubmittedReview(res.data.data.reviewId);
-  ElMessage.success('梦票已投递，等待后台审核');
+  ElMessage.success('影评已提交，等待后台审核');
   await router.push(`/reviews/${res.data.data.reviewId}`);
 };
 

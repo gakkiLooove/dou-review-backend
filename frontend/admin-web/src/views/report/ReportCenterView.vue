@@ -2,8 +2,8 @@
   <div class="admin-page anomaly-page">
     <div class="admin-title">
       <div>
-        <h1>异常梦境处理台</h1>
-        <p>把剧透、引战和异常行为当作故障胶片来修复。</p>
+        <h1>举报治理</h1>
+        <p>集中处理剧透、引战和异常行为，保证社区内容质量。</p>
       </div>
       <el-segmented v-model="status" :options="statusOptions" @change="loadReports" />
     </div>

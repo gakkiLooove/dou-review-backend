@@ -1,26 +1,35 @@
 :root {
-  font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
-  color: #f8fbff;
-  background: #090814;
-  --dream-ink: #090814;
-  --dream-deep: #11172b;
-  --dream-blue: #7dd3fc;
-  --dream-pink: #f0abfc;
-  --dream-gold: #fde68a;
-  --dream-mint: #86efac;
-  --paper: #fff8df;
-  --paper-ink: #312513;
-  --glass: rgba(18, 24, 45, 0.72);
-  --line: rgba(255, 255, 255, 0.16);
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  color: #243047;
+  background: #fff8ed;
+  --dr-bg: #fff8ed;
+  --dr-surface: #ffffff;
+  --dr-surface-soft: #fff1dd;
+  --dr-text: #243047;
+  --dr-muted: #667085;
+  --dr-line: rgba(36, 48, 71, 0.1);
+  --dr-orange: #ff7a45;
+  --dr-blue: #2f80ed;
+  --dr-yellow: #ffd166;
+  --dr-green: #21b58a;
+  --dr-pink: #ff6b9d;
+  --dr-shadow: 0 20px 50px rgba(255, 122, 69, 0.13);
+  --dream-coral: var(--dr-orange);
+  --dream-pink: var(--dr-pink);
+  --dream-blue: var(--dr-blue);
+  --dream-gold: var(--dr-yellow);
+  --dream-text: var(--dr-text);
+  --paper: #fff8dc;
+  --paper-ink: #243047;
 }
 
 body {
   margin: 0;
   min-width: 320px;
+  color: var(--dr-text);
   background:
-    radial-gradient(circle at 15% 10%, rgba(125, 211, 252, 0.18), transparent 28%),
-    radial-gradient(circle at 82% 8%, rgba(240, 171, 252, 0.18), transparent 30%),
-    linear-gradient(180deg, #090814 0%, #11172b 52%, #16111f 100%);
+    linear-gradient(135deg, rgba(255, 209, 102, 0.2) 0 18%, transparent 18% 100%),
+    linear-gradient(180deg, #fff8ed 0%, #f7fbff 48%, #fff 100%);
 }
 
 * {
@@ -38,33 +47,28 @@ textarea {
   font: inherit;
 }
 
+button {
+  touch-action: manipulation;
+}
+
 .page-shell {
   width: min(1180px, calc(100vw - 32px));
   margin: 0 auto;
 }
 
-.dream-panel {
+.dream-panel,
+.ticket {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)),
-    rgba(12, 15, 31, 0.78);
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.36);
-  backdrop-filter: blur(18px);
+  border: 1px solid var(--dr-line);
+  border-radius: 18px;
+  color: var(--dr-text);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--dr-shadow);
 }
 
 .dream-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(255,255,255,0.035) 1px, transparent 1px);
-  background-size: 42px 42px;
-  mask-image: linear-gradient(180deg, rgba(0,0,0,0.9), transparent 82%);
+  content: none;
 }
 
 .section-title {
@@ -72,65 +76,119 @@ textarea {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin: 42px 0 18px;
+  margin: 40px 0 18px;
 }
 
 .section-title h2 {
   margin: 0;
-  color: #fff;
+  color: var(--dr-text);
   font-size: 28px;
   letter-spacing: 0;
 }
 
 .section-title p {
   margin: 8px 0 0;
-  color: rgba(248, 251, 255, 0.64);
+  color: var(--dr-muted);
   line-height: 1.7;
 }
 
-.ticket {
-  position: relative;
-  border: 1px solid rgba(49, 37, 19, 0.16);
-  border-radius: 14px;
-  color: var(--paper-ink);
-  background:
-    radial-gradient(circle at 0 50%, transparent 13px, var(--paper) 14px),
-    radial-gradient(circle at 100% 50%, transparent 13px, var(--paper) 14px);
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.22);
-}
-
-.rating-pill {
+.kicker {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border: 1px solid rgba(253, 230, 138, 0.36);
+  gap: 8px;
   border-radius: 999px;
-  padding: 6px 11px;
-  color: #fff7c7;
-  background: rgba(120, 85, 23, 0.38);
-  font-weight: 800;
+  padding: 7px 12px;
+  color: #8a390c;
+  background: rgba(255, 209, 102, 0.44);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
 }
 
+.primary-dream,
+.ghost-dream,
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  border-radius: 999px;
+  padding: 10px 18px;
+  cursor: pointer;
+  font-weight: 900;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.primary-dream {
+  border: 0;
+  color: #fff;
+  background: linear-gradient(135deg, var(--dr-orange), var(--dr-pink));
+  box-shadow: 0 14px 28px rgba(255, 122, 69, 0.28);
+}
+
+.ghost-dream,
+.text-link {
+  border: 1px solid rgba(47, 128, 237, 0.2);
+  color: var(--dr-blue);
+  background: #fff;
+}
+
+.primary-dream:hover,
+.ghost-dream:hover,
+.text-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(47, 128, 237, 0.13);
+}
+
+.rating-pill,
 .emotion-chip {
   display: inline-flex;
   align-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  gap: 6px;
   border-radius: 999px;
   padding: 7px 12px;
-  color: #ecfeff;
-  background: rgba(125, 211, 252, 0.14);
+  color: #0f513f;
+  background: rgba(33, 181, 138, 0.13);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
-@keyframes floaty {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--r, 0deg)); }
-  50% { transform: translate3d(0, -14px, 0) rotate(calc(var(--r, 0deg) + 1deg)); }
+.ticket {
+  border-color: rgba(255, 122, 69, 0.18);
+  background:
+    radial-gradient(circle at 0 50%, transparent 13px, #fff 14px),
+    radial-gradient(circle at 100% 50%, transparent 13px, #fff 14px);
 }
 
-@keyframes shimmer {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
+.el-button {
+  font-weight: 800;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--dr-orange);
+  --el-button-border-color: var(--dr-orange);
+  --el-button-text-color: #fff;
+  --el-button-hover-bg-color: #ff8f61;
+  --el-button-hover-border-color: #ff8f61;
+  --el-button-hover-text-color: #fff;
+  --el-button-active-text-color: #fff;
+}
+
+.el-card {
+  border-radius: 18px;
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--dr-line) inset;
+}
+
+.el-table {
+  --el-table-header-bg-color: #fff6e8;
+  --el-table-header-text-color: var(--dr-text);
+  --el-table-text-color: var(--dr-text);
 }
 
 @media (max-width: 768px) {
@@ -142,4 +200,132 @@ textarea {
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* Bright demo skin: override older dark scene styles page by page. */
+#app .entrance,
+#app .private-list,
+#app .projection-room,
+#app .orbit-panel,
+#app .next-dream,
+#app .corridor-hero,
+#app .door-panel,
+#app .profile-card,
+#app .edit-panel,
+#app .profile-workspace,
+#app .detail-card,
+#app .workbench,
+#app .auth-panel,
+#app .register-panel,
+#app .side-map,
+#app .empty-dream {
+  border: 1px solid var(--dr-line) !important;
+  color: var(--dr-text) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: var(--dr-shadow) !important;
+}
+
+#app .page-shell h1,
+#app .page-shell h2,
+#app .page-shell h3,
+#app .page-shell strong,
+#app .auth-panel h1,
+#app .register-panel h1 {
+  color: var(--dr-text) !important;
+}
+
+#app .page-shell p,
+#app .page-shell em,
+#app .page-shell small,
+#app .auth-panel p,
+#app .register-panel p {
+  color: var(--dr-muted) !important;
+}
+
+#app .primary-dream,
+#app .login-beam,
+#app .register-beam {
+  color: #fff !important;
+  background: linear-gradient(135deg, var(--dr-orange), var(--dr-pink)) !important;
+  box-shadow: 0 16px 34px rgba(255, 122, 69, 0.28) !important;
+}
+
+#app .ghost-dream,
+#app .side-map button,
+#app .hint-row button,
+#app .emotion-doors button {
+  border: 1px solid rgba(47, 128, 237, 0.2) !important;
+  color: var(--dr-blue) !important;
+  background: #fff !important;
+}
+
+#app .ghost-dream:hover,
+#app .side-map button:hover,
+#app .hint-row button:hover,
+#app .emotion-doors button:hover {
+  border-color: rgba(255, 122, 69, 0.32) !important;
+  color: var(--dr-orange) !important;
+  background: #fff7ee !important;
+}
+
+#app .paper-note,
+#app .wall-note,
+#app .review-row,
+#app .favorite-list a,
+#app .notice-stack button,
+#app .security-row,
+#app .collection-card,
+#app .list-panel,
+#app .movie-card,
+#app .room-card {
+  border-color: var(--dr-line) !important;
+  color: var(--dr-text) !important;
+  background: #fff !important;
+  box-shadow: 0 14px 34px rgba(36, 48, 71, 0.08) !important;
+}
+
+#app .ticket,
+#app .mini-ticket,
+#app .preview-ticket {
+  color: var(--dr-text) !important;
+  background: #fff !important;
+}
+
+#app .film-cell,
+#app .search-card {
+  border-color: var(--dr-line) !important;
+  color: var(--dr-text) !important;
+  background: #fff !important;
+}
+
+#app .stargate-auth,
+#app .ticket-register {
+  background:
+    linear-gradient(135deg, rgba(255, 209, 102, 0.28) 0 24%, transparent 24% 100%),
+    linear-gradient(180deg, #fff8ed 0%, #f8fbff 100%) !important;
+}
+
+#app .gate-visual {
+  border-color: rgba(255, 122, 69, 0.18) !important;
+  background: linear-gradient(145deg, #ffffff, #fff0dc) !important;
+  box-shadow: var(--dr-shadow) !important;
+}
+
+#app .gate-core {
+  color: #fff !important;
+  background: linear-gradient(135deg, var(--dr-orange), var(--dr-pink)) !important;
+}
+
+#app .login-mode-switch {
+  border-color: var(--dr-line) !important;
+  background: #fff7ee !important;
+}
+
+#app .login-mode-switch button {
+  color: var(--dr-muted) !important;
+}
+
+#app .login-mode-switch button.active {
+  color: #fff !important;
+  background: linear-gradient(135deg, var(--dr-orange), var(--dr-pink)) !important;
 }

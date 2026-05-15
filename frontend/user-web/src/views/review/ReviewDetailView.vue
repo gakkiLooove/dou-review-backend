@@ -33,7 +33,7 @@
         </div>
       </div>
       <div class="comment-editor">
-        <el-input v-model="commentContent" type="textarea" :rows="3" placeholder="写下你的离场回声" />
+        <el-input v-model="commentContent" type="textarea" :rows="3" placeholder="写下你的观影回应" />
         <el-button type="primary" @click="submitComment">发送评论</el-button>
       </div>
       <div class="comment-list">

@@ -78,7 +78,7 @@
           <el-input v-model="form.categoriesText" placeholder="剧情, 科幻, 治愈" />
         </el-form-item>
         <el-form-item label="标签（用逗号分隔）">
-          <el-input v-model="form.tagsText" placeholder="梦境, 家庭, 成长" />
+          <el-input v-model="form.tagsText" placeholder="剧情, 家庭, 成长" />
         </el-form-item>
         <el-form-item label="导演（用逗号分隔）">
           <el-input v-model="form.directorsText" placeholder="导演姓名" />

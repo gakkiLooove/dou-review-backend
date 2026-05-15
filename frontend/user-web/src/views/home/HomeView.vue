@@ -1,50 +1,48 @@
 <template>
   <div class="dream-home page-shell" :style="{ '--accent': activeEmotion.tone }">
     <section class="entrance dream-panel">
-      <div class="screen-light" />
-      <div class="star star-a" />
-      <div class="star star-b" />
-      <div class="star star-c" />
-
       <div class="entrance-copy">
-        <span class="kicker">今晚不按类型选片，按心情入场</span>
-        <h1>梦境影院</h1>
+        <span class="kicker">今晚按心情挑电影</span>
+        <h1>豆影时光</h1>
         <p>{{ activeEmotion.copy }}</p>
         <div class="dream-actions">
-          <button class="primary-dream" @click="$router.push('/search')">走进梦境走廊</button>
-          <button class="ghost-dream" @click="$router.push('/reviews/new')">写一张观影梦票</button>
+          <button class="primary-dream" @click="$router.push('/search')">发现好片</button>
+          <button class="ghost-dream" @click="$router.push('/reviews/new')">写一篇影评</button>
         </div>
       </div>
 
-      <div class="bubble-stage" aria-label="情绪气泡">
-        <button
-          v-for="(emotion, index) in emotionOptions"
-          :key="emotion.key"
-          class="emotion-bubble"
-          :class="{ active: selectedEmotion === emotion.key }"
-          :style="{ '--bubble': emotion.tone, '--delay': `${index * -0.7}s`, '--x': bubblePoints[index].x, '--y': bubblePoints[index].y }"
-          @click="selectedEmotion = emotion.key"
-        >
-          <span>{{ emotion.label }}</span>
-        </button>
-      </div>
-
-      <RouterLink :to="`/movies/${featuredMovie.id}`" class="now-showing ticket">
-        <span class="ticket-label">NOW DREAMING</span>
-        <img :src="featuredMovie.poster" :alt="featuredMovie.title" />
-        <div>
-          <strong>{{ featuredMovie.title }}</strong>
-          <p>{{ featuredMovie.quote }}</p>
-          <em>凭 {{ featuredMovie.emotionLabel }} 入场 · ★ {{ featuredMovie.rating }}</em>
+      <div class="hero-showcase">
+        <div class="mood-board" aria-label="按心情筛选">
+          <button
+            v-for="emotion in emotionOptions"
+            :key="emotion.key"
+            class="mood-chip"
+            :class="{ active: selectedEmotion === emotion.key }"
+            :style="{ '--chip': emotion.tone }"
+            @click="selectedEmotion = emotion.key"
+          >
+            <span>{{ emotion.label }}</span>
+            <em>{{ categoryByEmotion[emotion.key] }}</em>
+          </button>
         </div>
-      </RouterLink>
+
+        <RouterLink :to="`/movies/${featuredMovie.id}`" class="now-showing ticket">
+          <span class="ticket-label">今日推荐</span>
+          <img :src="featuredMovie.poster" :alt="featuredMovie.title" />
+          <div>
+            <strong>{{ featuredMovie.title }}</strong>
+            <p>{{ featuredMovie.quote }}</p>
+            <em>{{ featuredMovie.emotionLabel }} · ★ {{ featuredMovie.rating }}</em>
+          </div>
+        </RouterLink>
+      </div>
     </section>
 
     <section class="floating-reviews">
       <div class="section-title">
         <div>
-          <h2>漂浮影评</h2>
-          <p>观众离场前留在半空中的句子</p>
+          <h2>新鲜影评</h2>
+          <p>看看大家刚刚留下的观影感受</p>
         </div>
       </div>
       <div class="note-field">
@@ -65,10 +63,10 @@
     <section class="dream-program">
       <div class="section-title">
         <div>
-          <h2>今日梦境放映</h2>
-          <p>每一部电影都是一间情绪房间</p>
+          <h2>今日片单</h2>
+          <p>按情绪和类型快速找到适合今晚的电影</p>
         </div>
-        <button class="text-link" @click="$router.push('/movies')">查看全部胶片</button>
+        <button class="text-link" @click="$router.push('/movies')">查看全部电影</button>
       </div>
       <div class="room-grid">
         <RouterLink v-for="movie in visibleMovies" :key="movie.id" :to="`/movies/${movie.id}`" class="room-card">
@@ -85,8 +83,8 @@
 
     <section class="private-list dream-panel">
       <div>
-        <span class="kicker">PRIVATE REEL</span>
-        <h2>私人片单不是推荐算法，是今晚的月光路线</h2>
+      <span class="kicker">猜你喜欢</span>
+        <h2>根据评分、热度和互动生成你的私人片单</h2>
       </div>
       <div class="reel-track">
         <span v-for="movie in rankedMovies" :key="movie.id">◌ {{ movie.title }} / {{ movie.reason }}</span>
@@ -134,14 +132,6 @@ const selectedEmotion = ref<EmotionKey>('heal');
 const movieRows = ref<MovieListItemVO[]>([]);
 const reviewRows = ref<ReviewListItemVO[]>([]);
 const recommendationRows = ref<RecommendationVO[]>([]);
-const bubblePoints = [
-  { x: '8%', y: '14%' },
-  { x: '58%', y: '6%' },
-  { x: '32%', y: '36%' },
-  { x: '72%', y: '36%' },
-  { x: '14%', y: '62%' },
-  { x: '52%', y: '70%' }
-];
 const noteRotations = [-3, 2.6, -1.5];
 const emotionOptions: EmotionOption[] = [
   { key: 'heal', label: '治愈', tone: '#3fbf8f', copy: '适合疲惫的一天，用温柔故事恢复秩序感。' },
@@ -186,7 +176,7 @@ const featuredReviews = computed<FeaturedReview[]>(() => {
     return [
       {
         id: 0,
-        title: '等待第一张梦票',
+        title: '等待第一篇影评',
         emotionLabel: '新片场',
         excerpt: '发布并审核通过的影评会出现在这里，成为首页的漂浮影评。',
         likes: 0
@@ -195,7 +185,7 @@ const featuredReviews = computed<FeaturedReview[]>(() => {
   }
   return reviewRows.value.slice(0, 3).map((review) => ({
     id: review.reviewId,
-    title: review.movieTitle || '观影梦票',
+    title: review.movieTitle || '观影影评',
     emotionLabel: review.spoiler ? '剧透' : '影评',
     excerpt: review.content,
     likes: review.likeCount
@@ -249,61 +239,43 @@ onMounted(async () => {
 }
 
 .entrance {
-  min-height: calc(100vh - 132px);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(340px, 0.72fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 64px);
+  min-height: min(680px, calc(100vh - 132px));
   padding: clamp(28px, 5vw, 56px);
 }
-
-.screen-light {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 58% 24%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 32%),
-    conic-gradient(from 238deg at 72% 10%, transparent 0deg, rgba(255,255,255,0.16) 18deg, transparent 36deg);
-  opacity: 0.9;
-}
-
-.star {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 18px #fff;
-}
-
-.star-a { left: 20%; top: 18%; }
-.star-b { right: 18%; top: 28%; }
-.star-c { left: 52%; bottom: 18%; }
 
 .entrance-copy {
   position: relative;
   z-index: 2;
   max-width: 520px;
-  padding-top: 40px;
+  padding-top: 0;
 }
 
 .kicker {
   display: inline-flex;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 122, 69, 0.18);
   border-radius: 999px;
   padding: 8px 13px;
-  color: #cffafe;
-  background: rgba(255, 255, 255, 0.08);
+  color: #9a3412;
+  background: rgba(255, 209, 102, 0.34);
   font-size: 13px;
   font-weight: 800;
 }
 
 .entrance h1 {
   margin: 22px 0 14px;
-  font-size: clamp(58px, 11vw, 132px);
+  font-size: 108px;
   line-height: 0.9;
   letter-spacing: 0;
-  text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent);
+  text-shadow: 0 14px 40px rgba(255, 122, 69, 0.16);
 }
 
 .entrance p {
   max-width: 520px;
-  color: rgba(248, 251, 255, 0.76);
+  color: #667085;
   font-size: 18px;
   line-height: 1.9;
 }
@@ -326,64 +298,73 @@ onMounted(async () => {
 .primary-dream {
   border-radius: 999px;
   padding: 14px 20px;
-  color: #090814;
-  background: linear-gradient(135deg, var(--accent), #fff);
+  color: #fff;
+  background: linear-gradient(135deg, var(--dream-coral), var(--dream-pink));
   box-shadow: 0 0 34px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .ghost-dream {
-  border: 1px solid rgba(255,255,255,0.2);
+  border: 1px solid rgba(47,128,237,0.2);
   border-radius: 999px;
   padding: 14px 20px;
-  color: #fff;
-  background: rgba(255,255,255,0.08);
+  color: var(--dream-blue);
+  background: #fff;
 }
 
-.bubble-stage {
-  position: absolute;
-  z-index: 3;
-  inset: 80px 34px 150px 48%;
+.hero-showcase {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.emotion-bubble {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
+.mood-board {
   display: grid;
-  width: clamp(86px, 10vw, 132px);
-  aspect-ratio: 1;
-  place-items: center;
-  border: 1px solid rgba(255,255,255,0.34);
-  border-radius: 50%;
-  color: #fff;
-  background:
-    radial-gradient(circle at 32% 24%, rgba(255,255,255,0.85), transparent 18%),
-    radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--bubble) 80%, transparent), rgba(255,255,255,0.08));
-  box-shadow: 0 0 36px color-mix(in srgb, var(--bubble) 52%, transparent);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mood-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 74px;
+  border: 1px solid color-mix(in srgb, var(--chip) 24%, transparent);
+  border-radius: 16px;
+  padding: 14px 16px;
+  color: var(--dream-text);
+  background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--chip) 12%, #fff));
   cursor: pointer;
-  animation: floaty 4.6s ease-in-out infinite;
-  animation-delay: var(--delay);
+  box-shadow: 0 12px 28px rgba(36, 48, 71, 0.06);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.emotion-bubble.active {
-  transform: scale(1.08);
-  outline: 3px solid rgba(255, 255, 255, 0.34);
+.mood-chip.active {
+  border-color: color-mix(in srgb, var(--chip) 62%, #fff);
+  box-shadow: 0 16px 34px color-mix(in srgb, var(--chip) 20%, transparent);
+  transform: translateY(-2px);
 }
 
-.emotion-bubble span {
-  font-size: 18px;
+.mood-chip span {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.mood-chip em {
+  color: color-mix(in srgb, var(--chip) 82%, #243047);
+  font-style: normal;
+  font-size: 13px;
   font-weight: 900;
 }
 
 .now-showing {
-  position: absolute;
+  position: relative;
   z-index: 4;
-  right: clamp(24px, 6vw, 72px);
-  bottom: 34px;
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 16px;
-  width: min(480px, calc(100% - 48px));
+  width: 100%;
   padding: 18px;
   transition: transform 0.25s ease;
 }
@@ -472,7 +453,7 @@ onMounted(async () => {
 }
 
 .text-link {
-  color: #cffafe;
+  color: var(--dream-blue);
   background: transparent;
 }
 
@@ -560,18 +541,8 @@ onMounted(async () => {
 }
 
 @media (max-width: 980px) {
-  .bubble-stage {
-    position: relative;
-    inset: auto;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin: 28px 0 160px;
-  }
-
-  .emotion-bubble {
-    position: static;
-    width: 100%;
+  .entrance {
+    grid-template-columns: 1fr;
   }
 
   .note-field,
@@ -587,17 +558,17 @@ onMounted(async () => {
     padding: 24px;
   }
 
-  .bubble-stage {
+  .entrance h1 {
+    font-size: 58px;
+  }
+
+  .mood-board {
     grid-template-columns: repeat(2, 1fr);
   }
 
   .now-showing {
-    position: relative;
-    right: auto;
-    bottom: auto;
     grid-template-columns: 72px 1fr;
     width: 100%;
-    margin-top: 22px;
   }
 
   .now-showing img {

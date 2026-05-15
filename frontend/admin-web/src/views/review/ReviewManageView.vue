@@ -2,8 +2,8 @@
   <div class="admin-page reel-page">
     <div class="admin-title">
       <div>
-        <h1>影评胶片库</h1>
-        <p>每一条影评都是一段胶片：可精选、可复核、可封存。</p>
+        <h1>影评审核</h1>
+        <p>查看待审核影评，完成通过、驳回和剧透标记治理。</p>
       </div>
       <div class="filters">
         <el-input v-model="keyword" placeholder="搜索影评内容" clearable @keyup.enter="loadReviews" />
@@ -25,7 +25,7 @@
 
     <el-card class="admin-card table-card" shadow="never">
       <el-table v-loading="loading" :data="reviews" row-key="reviewId">
-        <el-table-column label="梦票内容" min-width="260">
+        <el-table-column label="影评内容" min-width="260">
           <template #default="{ row }">
             <strong>{{ row.movieTitle || '未知电影' }}</strong>
             <p class="content-preview">{{ row.content }}</p>

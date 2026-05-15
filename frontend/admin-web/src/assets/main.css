@@ -1,26 +1,44 @@
 :root {
-  font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
-  color: #eaf4ff;
-  background: #070b15;
-  --control-bg: #070b15;
-  --control-panel: rgba(14, 22, 40, 0.84);
-  --control-line: rgba(125, 211, 252, 0.18);
-  --control-blue: #7dd3fc;
-  --control-pink: #f0abfc;
-  --control-gold: #fde68a;
-  --control-red: #fb7185;
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  color: #1f2a44;
+  background: #f5f7fb;
+  --admin-bg: #f5f7fb;
+  --admin-surface: #ffffff;
+  --admin-soft: #eef5ff;
+  --admin-text: #1f2a44;
+  --admin-muted: #667085;
+  --admin-line: rgba(31, 42, 68, 0.1);
+  --admin-blue: #2f80ed;
+  --admin-orange: #ff8a3d;
+  --admin-green: #17a673;
+  --admin-red: #e5484d;
+  --admin-yellow: #f5b331;
+  --admin-shadow: 0 18px 42px rgba(31, 42, 68, 0.08);
 }
 
 body {
   margin: 0;
+  min-width: 320px;
+  color: var(--admin-text);
   background:
-    radial-gradient(circle at 18% 8%, rgba(125,211,252,0.15), transparent 28%),
-    radial-gradient(circle at 80% 18%, rgba(240,171,252,0.12), transparent 30%),
-    #070b15;
+    radial-gradient(circle at 14% 6%, rgba(47, 128, 237, 0.12), transparent 32%),
+    radial-gradient(circle at 86% 0%, rgba(255, 138, 61, 0.12), transparent 28%),
+    var(--admin-bg);
 }
 
 * {
   box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
 }
 
 .admin-page {
@@ -30,52 +48,87 @@ body {
 }
 
 .admin-title {
-  position: relative;
-  overflow: hidden;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  border: 1px solid var(--control-line);
-  border-radius: 22px;
-  padding: 26px;
-  background:
-    linear-gradient(90deg, rgba(125,211,252,0.08) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(125,211,252,0.06) 1px, transparent 1px),
-    rgba(14,22,40,0.78);
-  background-size: 44px 44px;
-  box-shadow: 0 24px 70px rgba(0,0,0,0.32);
+  border: 1px solid var(--admin-line);
+  border-radius: 18px;
+  padding: 24px;
+  color: var(--admin-text);
+  background: linear-gradient(135deg, #fff 0%, #fff8ef 100%);
+  box-shadow: var(--admin-shadow);
 }
 
 .admin-title h1 {
   margin: 0;
-  color: #fff;
-  font-size: clamp(30px, 4vw, 52px);
+  color: var(--admin-text);
+  font-size: clamp(28px, 3.4vw, 42px);
+  letter-spacing: 0;
 }
 
 .admin-title p {
   margin: 8px 0 0;
-  color: rgba(234,244,255,0.68);
+  color: var(--admin-muted);
   line-height: 1.7;
 }
 
 .admin-card {
-  border: 1px solid var(--control-line);
-  border-radius: 18px;
-  background:
-    linear-gradient(145deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03)),
-    var(--control-panel);
-  box-shadow: 0 18px 48px rgba(0,0,0,0.24);
+  border: 1px solid var(--admin-line);
+  border-radius: 16px;
+  color: var(--admin-text);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--admin-shadow);
+}
+
+.admin-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .risk-high {
-  color: #ffe4e6;
-  background: rgba(251,113,133,0.24);
+  color: #fff;
+  background: var(--admin-red);
 }
 
 .risk-mid {
-  color: #fef3c7;
-  background: rgba(253,230,138,0.16);
+  color: #7c4a00;
+  background: rgba(245, 179, 49, 0.2);
+}
+
+.el-button {
+  font-weight: 800;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--admin-blue);
+  --el-button-border-color: var(--admin-blue);
+  --el-button-text-color: #fff;
+  --el-button-hover-bg-color: #4b91f1;
+  --el-button-hover-border-color: #4b91f1;
+  --el-button-hover-text-color: #fff;
+  --el-button-active-text-color: #fff;
+}
+
+.el-card,
+.el-dialog {
+  border-radius: 16px;
+}
+
+.el-table {
+  --el-table-header-bg-color: #f3f7ff;
+  --el-table-header-text-color: var(--admin-text);
+  --el-table-text-color: var(--admin-text);
+  --el-table-border-color: rgba(31, 42, 68, 0.08);
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--admin-line) inset;
 }
 
 @media (max-width: 900px) {
@@ -83,4 +136,58 @@ body {
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* Bright admin skin for legacy dark page sections. */
+#app .admin-page h1,
+#app .admin-page h2,
+#app .admin-page h3,
+#app .admin-page strong {
+  color: var(--admin-text) !important;
+}
+
+#app .admin-page p,
+#app .admin-page span,
+#app .admin-page em,
+#app .admin-page small {
+  color: var(--admin-muted);
+}
+
+#app .signal-card,
+#app .console-panel,
+#app .task-console,
+#app .movie-admin-card,
+#app .anomaly-card,
+#app .summary-card,
+#app .table-card,
+#app .redirect-card {
+  border: 1px solid var(--admin-line) !important;
+  color: var(--admin-text) !important;
+  background: #fff !important;
+  box-shadow: var(--admin-shadow) !important;
+}
+
+#app .task-strip,
+#app .ops-content,
+#app .switch-row,
+#app .weight-row,
+#app .rule-list li {
+  border-color: var(--admin-line) !important;
+}
+
+#app .task-strip button,
+#app .actions button,
+#app .repair {
+  border: 1px solid rgba(47, 128, 237, 0.22) !important;
+  border-radius: 999px;
+  color: var(--admin-blue) !important;
+  background: #f4f8ff !important;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+#app .task-strip button:hover,
+#app .actions button:hover,
+#app .repair:hover {
+  background: #eaf2ff !important;
 }
