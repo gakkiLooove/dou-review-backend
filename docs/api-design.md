@@ -25,13 +25,15 @@ Spring Cloud Stage 1 keeps the public HTTP contract stable. The frontend continu
 - Content service: `dou-review-content-service`, port `8082`
 - Review service: `dou-review-review-service`, port `8083`
 - Interaction service: `dou-review-interaction-service`, port `8084`
+- Search service: `dou-review-search-service`, port `8085`
+- Recommend service: `dou-review-recommend-service`, port `8086`
 - Monolith fallback: `backend/dou-review-server`, port `8090`
 - Gateway injects trusted downstream headers after JWT validation:
   - `X-User-Id`
   - `X-Role-Code`
   - `X-Request-Id`
 
-Stage 1 route ownership:
+Current Cloud route ownership:
 - `POST /api/v1/user/auth/login` -> auth-service
 - `POST /api/v1/user/auth/register` -> auth-service
 - `POST /api/v1/user/auth/sms-code` -> auth-service
@@ -47,6 +49,9 @@ Stage 1 route ownership:
 - `GET/PUT /api/v1/admin/reviews/**` -> review-service
 - `POST/DELETE /api/v1/user/interactions/**` -> interaction-service
 - `POST /api/v1/user/reports` -> interaction-service
+- `GET /api/v1/user/search` -> search-service
+- `POST /api/v1/admin/search/reindex` -> search-service
+- `GET /api/v1/user/recommendations` -> recommend-service
 - Unmigrated `/api/v1/**` APIs -> monolith fallback
 
 ## 4. User-Side APIs
@@ -124,4 +129,7 @@ Stage 1 route ownership:
   - Uses Elasticsearch first and falls back to MySQL when Elasticsearch is unavailable.
 - `POST /api/v1/admin/search/reindex`
   - Rebuilds movie and approved review documents into Elasticsearch.
-  - Requires an admin token.
+  - Requires an admin token with `ADMIN_SUPER` or `ADMIN_CONTENT`.
+- `GET /api/v1/user/recommendations`
+  - Returns Redis-cached recommendation results based on movie score and user behavior feedback.
+  - Requires a user or admin access token.

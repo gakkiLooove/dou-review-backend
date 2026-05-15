@@ -52,6 +52,16 @@ spring:
               order: 40
               predicates:
                 - Path=/api/v1/user/interactions/**,/api/v1/user/reports,/api/v1/user/reports/**
+            - id: search-service
+              uri: lb://dou-review-search-service
+              order: 50
+              predicates:
+                - Path=/api/v1/user/search,/api/v1/admin/search,/api/v1/admin/search/**
+            - id: recommend-service
+              uri: lb://dou-review-recommend-service
+              order: 60
+              predicates:
+                - Path=/api/v1/user/recommendations,/api/v1/user/recommendations/**
             - id: monolith-fallback
               uri: ${MONOLITH_FALLBACK_URI:http://127.0.0.1:8090}
               order: 100

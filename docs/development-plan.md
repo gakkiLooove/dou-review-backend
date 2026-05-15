@@ -58,7 +58,10 @@
   - Added `dou-review-interaction-service` on port `8084` and migrated like, favorite, follow, and user report submission routes.
   - Gateway now routes review and interaction APIs to Cloud services while keeping search, recommendation, notification, dashboard, permissions, logs, and remaining admin governance APIs on monolith fallback.
   - Nacos service discovery now includes Gateway, auth-service, content-service, review-service, and interaction-service.
+- Stage 3 progress:
+  - Added `dou-review-search-service` on port `8085` and migrated user search plus admin Elasticsearch index rebuild.
+  - Added `dou-review-recommend-service` on port `8086` and migrated recommendation query plus recommendation feedback consumption.
+  - Search and recommendation now consume independent RabbitMQ queues, `dou-review.search.events` and `dou-review.recommend.events`, with consumer-scoped Redis idempotency.
+  - Nacos service discovery now includes seven Cloud services.
 - Next stages:
-  - Move search index rebuild and MQ index sync to search-service.
-  - Move recommendation cache and feedback logic to recommend-service.
   - Move dashboard, user management, permissions, logs, and report handling to admin-service.

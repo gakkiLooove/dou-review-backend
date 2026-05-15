@@ -109,7 +109,8 @@ public class GatewayAuthenticationFilter implements GlobalFilter, Ordered {
     }
 
     private boolean isForbidden(String path, String roleCode) {
-        if (PATH_MATCHER.match("/api/v1/admin/movies/**", path) || "/api/v1/admin/movies".equals(path)) {
+        if (PATH_MATCHER.match("/api/v1/admin/movies/**", path) || "/api/v1/admin/movies".equals(path)
+                || PATH_MATCHER.match("/api/v1/admin/search/**", path) || "/api/v1/admin/search".equals(path)) {
             return !CONTENT_ADMIN_ROLES.contains(roleCode);
         }
         return path.startsWith("/api/v1/admin/") && !roleCode.startsWith("ADMIN_");

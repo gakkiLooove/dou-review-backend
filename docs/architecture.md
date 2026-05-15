@@ -13,10 +13,12 @@
     - `dou-review-content-service`
     - `dou-review-review-service`
     - `dou-review-interaction-service`
+    - `dou-review-search-service`
+    - `dou-review-recommend-service`
 - Data and middleware:
   - MySQL, Redis, RabbitMQ, Elasticsearch, Nacos
 
-## 2. Spring Cloud Stage 1 Architecture
+## 2. Spring Cloud Distributed Architecture
 The first distributed upgrade keeps the existing frontend API paths unchanged. All browser traffic still uses `/api/v1/**`, but the entry point becomes Spring Cloud Gateway on port `8080`.
 
 ```mermaid
@@ -27,11 +29,15 @@ flowchart LR
   Gateway --> Content["dou-review-content-service :8082"]
   Gateway --> Review["dou-review-review-service :8083"]
   Gateway --> Interaction["dou-review-interaction-service :8084"]
+  Gateway --> Search["dou-review-search-service :8085"]
+  Gateway --> Recommend["dou-review-recommend-service :8086"]
   Gateway --> Monolith["dou-review-server fallback :8090"]
   Auth --> MySQL[("MySQL dou_review")]
   Content --> MySQL
   Review --> MySQL
   Interaction --> MySQL
+  Search --> MySQL
+  Recommend --> MySQL
   Auth --> Redis[("Redis")]
   Content --> RabbitMQ[("RabbitMQ")]
   Content --> Redis
@@ -39,11 +45,17 @@ flowchart LR
   Review --> Redis
   Interaction --> RabbitMQ
   Interaction --> Redis
+  Search --> RabbitMQ
+  Search --> Elasticsearch[("Elasticsearch")]
+  Recommend --> RabbitMQ
+  Recommend --> Redis
   Gateway --> Nacos[("Nacos :8848")]
   Auth --> Nacos
   Content --> Nacos
   Review --> Nacos
   Interaction --> Nacos
+  Search --> Nacos
+  Recommend --> Nacos
 ```
 
 - `dou-review-gateway` validates JWT, handles CORS, returns unified `401/403`, injects `X-User-Id`, `X-Role-Code`, and `X-Request-Id`, and routes migrated APIs to Cloud services.
@@ -51,6 +63,8 @@ flowchart LR
 - `dou-review-content-service` owns user movie list/detail and admin movie CRUD/status operations.
 - `dou-review-review-service` owns review publish/detail, movie review list, comments, and admin review moderation.
 - `dou-review-interaction-service` owns like, favorite, follow, and user report submission.
+- `dou-review-search-service` owns user search, admin index rebuild, and asynchronous Elasticsearch index sync.
+- `dou-review-recommend-service` owns recommendation query and asynchronous recommendation feedback persistence.
 - Unmigrated `/api/v1/**` APIs are routed to the old monolith running on `8090`, so the demo remains available during migration.
 - Stage 1 uses the existing shared `dou_review` database. The service boundary is enforced in code and documentation first; schema splitting is deferred.
 
@@ -80,14 +94,15 @@ flowchart LR
 
 ## 6. Middleware Responsibilities
 - Nacos:
-  - Service discovery for Gateway, auth-service, content-service, review-service, and interaction-service.
+  - Service discovery for Gateway, auth-service, content-service, review-service, interaction-service, search-service, and recommend-service.
   - Configuration center for later distributed environment overrides.
 - Redis:
   - SMS verification codes and send cooldowns.
   - Movie detail, review detail, admin dashboard metrics, notification unread counts, and recommendation lists.
 - RabbitMQ:
   - Domain event delivery for movie changes, review lifecycle, comments, interactions, and reports.
-  - Consumers use Redis-based idempotency to avoid repeated side effects.
+  - Search and recommendation use independent queues, `dou-review.search.events` and `dou-review.recommend.events`, so each service receives its own copy of a domain event.
+  - Consumers use Redis-based idempotency with consumer scope to avoid repeated side effects.
 - Elasticsearch:
   - `dou_review_search` stores movie and approved review search documents.
   - Admin can rebuild the index through `/api/v1/admin/search/reindex`.
@@ -104,10 +119,10 @@ flowchart LR
   - `timestamp`
 
 ## 8. Distributed Evidence Checklist
-- Nacos service list showing `dou-review-gateway`, `dou-review-auth-service`, `dou-review-content-service`, `dou-review-review-service`, and `dou-review-interaction-service`.
+- Nacos service list showing `dou-review-gateway`, `dou-review-auth-service`, `dou-review-content-service`, `dou-review-review-service`, `dou-review-interaction-service`, `dou-review-search-service`, and `dou-review-recommend-service`.
   - API port: `8848`
   - Console port in local Compose: `8849`
 - Gateway route configuration and startup logs.
-- Multi-service startup logs with ports `8080`, `8081`, `8082`, `8083`, and `8084`.
+- Multi-service startup logs with ports `8080`, `8081`, `8082`, `8083`, `8084`, `8085`, and `8086`.
 - Gateway request headers showing `X-User-Id`, `X-Role-Code`, and `X-Request-Id` propagation.
-- RabbitMQ event queue, Redis keys, and Elasticsearch index screenshots from the retained monolith and later migrated services.
+- RabbitMQ event queues `dou-review.search.events` and `dou-review.recommend.events`, Redis recommendation keys, and Elasticsearch index screenshots.

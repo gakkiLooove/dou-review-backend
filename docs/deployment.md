@@ -9,6 +9,8 @@
 - Spring Cloud content-service
 - Spring Cloud review-service
 - Spring Cloud interaction-service
+- Spring Cloud search-service
+- Spring Cloud recommend-service
 - MySQL
 - Redis
 - RabbitMQ
@@ -42,6 +44,7 @@
 - `ALIYUN_SMS_ENDPOINT` (optional, default `dysmsapi.aliyuncs.com`)
 - `NACOS_SERVER_ADDR` (optional, default `127.0.0.1:8848`)
 - `MONOLITH_FALLBACK_URI` (optional, default `http://127.0.0.1:8090`)
+- `ELASTICSEARCH_URIS` (optional, default `http://127.0.0.1:9200`)
 
 ## 6. SMS Login Notes
 - The backend uses Aliyun SMS when all Aliyun SMS variables are configured.
@@ -60,11 +63,13 @@
 - If Redis or Elasticsearch is temporarily unavailable, the backend keeps core MySQL flows available and logs fallback messages.
 - See `docs/demo-checklist.md` for the full demo and thesis screenshot flow.
 
-## 8. Spring Cloud Stage 1 Runbook
+## 8. Spring Cloud Runbook
 1. Start middleware:
    - `docker compose -f deploy/docker/docker-compose.yml up -d`
 2. Start the monolith fallback on port `8090`:
    - `mvn -f backend/dou-review-server/pom.xml spring-boot:run -Dspring-boot.run.arguments=--server.port=8090`
+   - To prevent the fallback monolith from also consuming domain events after search/recommend services are running:
+     - `mvn -f backend/dou-review-server/pom.xml spring-boot:run -Dspring-boot.run.arguments="--server.port=8090 --spring.rabbitmq.listener.simple.auto-startup=false"`
 3. Install Cloud modules once, so service modules can resolve `dou-review-common` locally:
    - `mvn -f backend/dou-review-cloud/pom.xml -DskipTests install`
 4. Start Cloud services:
@@ -72,6 +77,8 @@
    - `mvn -f backend/dou-review-cloud/dou-review-content-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-review-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-interaction-service/pom.xml spring-boot:run`
+   - `mvn -f backend/dou-review-cloud/dou-review-search-service/pom.xml spring-boot:run`
+   - `mvn -f backend/dou-review-cloud/dou-review-recommend-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-gateway/pom.xml spring-boot:run`
    - If local port `8080` is already occupied during validation, keep the default config unchanged and start Gateway temporarily with:
      - `mvn -f backend/dou-review-cloud/dou-review-gateway/pom.xml spring-boot:run -Dspring-boot.run.arguments="--server.port=18080 --MONOLITH_FALLBACK_URI=http://127.0.0.1:8080"`
@@ -81,6 +88,8 @@
    - `dou-review-content-service`
    - `dou-review-review-service`
    - `dou-review-interaction-service`
+   - `dou-review-search-service`
+   - `dou-review-recommend-service`
 6. Gateway smoke tests:
    - `POST http://127.0.0.1:8080/api/v1/user/auth/login`
    - `GET http://127.0.0.1:8080/api/v1/user/movies`
@@ -88,8 +97,13 @@
    - `GET http://127.0.0.1:8080/api/v1/user/reviews/{reviewId}` with `Authorization: Bearer <token>`
    - `POST http://127.0.0.1:8080/api/v1/user/interactions/likes` with `Authorization: Bearer <token>`
    - `POST http://127.0.0.1:8080/api/v1/user/reports` with `Authorization: Bearer <token>`
+   - `GET http://127.0.0.1:8080/api/v1/user/search?keyword=...`
+   - `GET http://127.0.0.1:8080/api/v1/user/recommendations` with `Authorization: Bearer <token>`
+   - `POST http://127.0.0.1:8080/api/v1/admin/search/reindex` with an admin token
    - `GET http://127.0.0.1:8080/api/v1/user/auth/me` with `Authorization: Bearer <token>`
-   - `GET http://127.0.0.1:8080/api/v1/user/search` to verify fallback when the monolith is running.
+7. RabbitMQ evidence:
+   - `dou-review.search.events`
+   - `dou-review.recommend.events`
 
 ## 9. Delivery Verification
 - Backend: `cd backend/dou-review-server && mvn test -q`

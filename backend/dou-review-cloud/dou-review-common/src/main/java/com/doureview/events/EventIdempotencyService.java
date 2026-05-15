@@ -25,12 +25,21 @@ public class EventIdempotencyService {
 
     public boolean markProcessing(String eventId) {
         String key = "dou-review:event:processed:" + eventId;
+        return markKey(key);
+    }
+
+    public boolean markProcessing(String consumer, String eventId) {
+        String key = "dou-review:event:processed:" + consumer + ":" + eventId;
+        return markKey(key);
+    }
+
+    private boolean markKey(String key) {
         try {
             Boolean first = redisTemplate.opsForValue().setIfAbsent(key, "1", EVENT_TTL.toDays(), TimeUnit.DAYS);
             return Boolean.TRUE.equals(first);
         } catch (Exception ex) {
             log.warn("Redis event idempotency unavailable, fallback local set: {}", ex.getMessage());
-            return localProcessed.add(eventId);
+            return localProcessed.add(key);
         }
     }
 }
