@@ -11,6 +11,7 @@
 - Spring Cloud interaction-service
 - Spring Cloud search-service
 - Spring Cloud recommend-service
+- Spring Cloud admin-service
 - MySQL
 - Redis
 - RabbitMQ
@@ -79,6 +80,7 @@
    - `mvn -f backend/dou-review-cloud/dou-review-interaction-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-search-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-recommend-service/pom.xml spring-boot:run`
+   - `mvn -f backend/dou-review-cloud/dou-review-admin-service/pom.xml spring-boot:run`
    - `mvn -f backend/dou-review-cloud/dou-review-gateway/pom.xml spring-boot:run`
    - If local port `8080` is already occupied during validation, keep the default config unchanged and start Gateway temporarily with:
      - `mvn -f backend/dou-review-cloud/dou-review-gateway/pom.xml spring-boot:run -Dspring-boot.run.arguments="--server.port=18080 --MONOLITH_FALLBACK_URI=http://127.0.0.1:8080"`
@@ -90,6 +92,7 @@
    - `dou-review-interaction-service`
    - `dou-review-search-service`
    - `dou-review-recommend-service`
+   - `dou-review-admin-service`
 6. Gateway smoke tests:
    - `POST http://127.0.0.1:8080/api/v1/user/auth/login`
    - `GET http://127.0.0.1:8080/api/v1/user/movies`
@@ -100,6 +103,10 @@
    - `GET http://127.0.0.1:8080/api/v1/user/search?keyword=...`
    - `GET http://127.0.0.1:8080/api/v1/user/recommendations` with `Authorization: Bearer <token>`
    - `POST http://127.0.0.1:8080/api/v1/admin/search/reindex` with an admin token
+   - `GET http://127.0.0.1:8080/api/v1/admin/dashboard/metrics` with any admin token
+   - `GET http://127.0.0.1:8080/api/v1/admin/users` with an `ADMIN_SUPER` or `ADMIN_USER` token
+   - `GET http://127.0.0.1:8080/api/v1/admin/logs/operations` with an `ADMIN_SUPER` or `ADMIN_AUDIT` token
+   - `GET http://127.0.0.1:8080/api/v1/admin/reports` with an `ADMIN_SUPER`, `ADMIN_CONTENT`, or `ADMIN_REVIEW` token
    - `GET http://127.0.0.1:8080/api/v1/user/auth/me` with `Authorization: Bearer <token>`
 7. RabbitMQ evidence:
    - `dou-review.search.events`

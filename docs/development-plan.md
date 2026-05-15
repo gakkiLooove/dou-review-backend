@@ -63,5 +63,9 @@
   - Added `dou-review-recommend-service` on port `8086` and migrated recommendation query plus recommendation feedback consumption.
   - Search and recommendation now consume independent RabbitMQ queues, `dou-review.search.events` and `dou-review.recommend.events`, with consumer-scoped Redis idempotency.
   - Nacos service discovery now includes seven Cloud services.
+- Stage 4 progress:
+  - Added `dou-review-admin-service` on port `8087` and migrated dashboard metrics, admin user management, permissions, logs, reports, sensitive-word config query, and analytics overview.
+  - Report decisions now call review-service through OpenFeign for review rejection and publish `REPORT_DECIDED` events for downstream search synchronization.
+  - Nacos service discovery now includes eight Cloud services.
 - Next stages:
-  - Move dashboard, user management, permissions, logs, and report handling to admin-service.
+  - Move user notification query/read APIs out of monolith fallback.

@@ -62,6 +62,11 @@ spring:
               order: 60
               predicates:
                 - Path=/api/v1/user/recommendations,/api/v1/user/recommendations/**
+            - id: admin-service
+              uri: lb://dou-review-admin-service
+              order: 70
+              predicates:
+                - Path=/api/v1/admin/dashboard,/api/v1/admin/dashboard/**,/api/v1/admin/users,/api/v1/admin/users/**,/api/v1/admin/permissions,/api/v1/admin/permissions/**,/api/v1/admin/logs,/api/v1/admin/logs/**,/api/v1/admin/reports,/api/v1/admin/reports/**,/api/v1/admin/config,/api/v1/admin/config/**,/api/v1/admin/analytics,/api/v1/admin/analytics/**
             - id: monolith-fallback
               uri: ${MONOLITH_FALLBACK_URI:http://127.0.0.1:8090}
               order: 100

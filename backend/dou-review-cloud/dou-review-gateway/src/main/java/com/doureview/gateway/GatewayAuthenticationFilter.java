@@ -36,6 +36,10 @@ public class GatewayAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/v1/user/auth/refresh"
     );
     private static final Set<String> CONTENT_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_CONTENT");
+    private static final Set<String> ALL_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_CONTENT", "ADMIN_REVIEW", "ADMIN_USER", "ADMIN_AUDIT");
+    private static final Set<String> USER_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_USER");
+    private static final Set<String> LOG_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_AUDIT");
+    private static final Set<String> REPORT_ADMIN_ROLES = Set.of("ADMIN_SUPER", "ADMIN_CONTENT", "ADMIN_REVIEW");
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
     private final JwtTokenProvider jwtTokenProvider;
@@ -110,8 +114,28 @@ public class GatewayAuthenticationFilter implements GlobalFilter, Ordered {
 
     private boolean isForbidden(String path, String roleCode) {
         if (PATH_MATCHER.match("/api/v1/admin/movies/**", path) || "/api/v1/admin/movies".equals(path)
-                || PATH_MATCHER.match("/api/v1/admin/search/**", path) || "/api/v1/admin/search".equals(path)) {
+                || PATH_MATCHER.match("/api/v1/admin/search/**", path) || "/api/v1/admin/search".equals(path)
+                || PATH_MATCHER.match("/api/v1/admin/config/**", path) || "/api/v1/admin/config".equals(path)) {
             return !CONTENT_ADMIN_ROLES.contains(roleCode);
+        }
+        if (PATH_MATCHER.match("/api/v1/admin/dashboard/**", path) || "/api/v1/admin/dashboard".equals(path)) {
+            return !ALL_ADMIN_ROLES.contains(roleCode);
+        }
+        if (PATH_MATCHER.match("/api/v1/admin/users/**", path) || "/api/v1/admin/users".equals(path)) {
+            return !USER_ADMIN_ROLES.contains(roleCode);
+        }
+        if (PATH_MATCHER.match("/api/v1/admin/permissions/**", path) || "/api/v1/admin/permissions".equals(path)) {
+            return !"ADMIN_SUPER".equals(roleCode);
+        }
+        if (PATH_MATCHER.match("/api/v1/admin/logs/**", path) || "/api/v1/admin/logs".equals(path)) {
+            return !LOG_ADMIN_ROLES.contains(roleCode);
+        }
+        if (PATH_MATCHER.match("/api/v1/admin/reports/**", path) || "/api/v1/admin/reports".equals(path)
+                || PATH_MATCHER.match("/api/v1/admin/reviews/**", path) || "/api/v1/admin/reviews".equals(path)) {
+            return !REPORT_ADMIN_ROLES.contains(roleCode);
+        }
+        if (PATH_MATCHER.match("/api/v1/admin/analytics/**", path) || "/api/v1/admin/analytics".equals(path)) {
+            return !"ADMIN_SUPER".equals(roleCode);
         }
         return path.startsWith("/api/v1/admin/") && !roleCode.startsWith("ADMIN_");
     }

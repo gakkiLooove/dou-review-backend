@@ -27,6 +27,7 @@ Spring Cloud Stage 1 keeps the public HTTP contract stable. The frontend continu
 - Interaction service: `dou-review-interaction-service`, port `8084`
 - Search service: `dou-review-search-service`, port `8085`
 - Recommend service: `dou-review-recommend-service`, port `8086`
+- Admin service: `dou-review-admin-service`, port `8087`
 - Monolith fallback: `backend/dou-review-server`, port `8090`
 - Gateway injects trusted downstream headers after JWT validation:
   - `X-User-Id`
@@ -52,6 +53,13 @@ Current Cloud route ownership:
 - `GET /api/v1/user/search` -> search-service
 - `POST /api/v1/admin/search/reindex` -> search-service
 - `GET /api/v1/user/recommendations` -> recommend-service
+- `GET /api/v1/admin/dashboard/**` -> admin-service
+- `GET/PUT /api/v1/admin/users/**` -> admin-service
+- `GET/POST/PUT /api/v1/admin/permissions/**` -> admin-service
+- `GET /api/v1/admin/logs/**` -> admin-service
+- `GET/PUT /api/v1/admin/reports/**` -> admin-service
+- `GET /api/v1/admin/config/**` -> admin-service
+- `GET /api/v1/admin/analytics/**` -> admin-service
 - Unmigrated `/api/v1/**` APIs -> monolith fallback
 
 ## 4. User-Side APIs
@@ -82,6 +90,7 @@ Current Cloud route ownership:
 - `GET /api/v1/user/notifications`
 - `GET /api/v1/user/notifications/unread-count`
 - `PUT /api/v1/user/notifications/{id}/read`
+  - Notification read APIs remain on the monolith fallback during the admin-service stage.
 
 ## 5. Admin-Side APIs
 - `GET /api/v1/admin/dashboard/metrics`
@@ -102,6 +111,15 @@ Current Cloud route ownership:
 - `GET /api/v1/admin/logs/operations`
 - `GET /api/v1/admin/analytics/overview`
 - `POST /api/v1/admin/search/reindex`
+
+Admin role rules:
+- dashboard: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`, `ADMIN_USER`, `ADMIN_AUDIT`
+- users: `ADMIN_SUPER`, `ADMIN_USER`
+- permissions: `ADMIN_SUPER`
+- logs: `ADMIN_SUPER`, `ADMIN_AUDIT`
+- reports: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`
+- config: `ADMIN_SUPER`, `ADMIN_CONTENT`
+- analytics: `ADMIN_SUPER`
 
 ## 6. Status Conventions
 - Movie status: `1` published, `0` offline.

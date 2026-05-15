@@ -15,6 +15,7 @@
     - `dou-review-interaction-service`
     - `dou-review-search-service`
     - `dou-review-recommend-service`
+    - `dou-review-admin-service`
 - Data and middleware:
   - MySQL, Redis, RabbitMQ, Elasticsearch, Nacos
 
@@ -31,6 +32,7 @@ flowchart LR
   Gateway --> Interaction["dou-review-interaction-service :8084"]
   Gateway --> Search["dou-review-search-service :8085"]
   Gateway --> Recommend["dou-review-recommend-service :8086"]
+  Gateway --> Admin["dou-review-admin-service :8087"]
   Gateway --> Monolith["dou-review-server fallback :8090"]
   Auth --> MySQL[("MySQL dou_review")]
   Content --> MySQL
@@ -38,6 +40,7 @@ flowchart LR
   Interaction --> MySQL
   Search --> MySQL
   Recommend --> MySQL
+  Admin --> MySQL
   Auth --> Redis[("Redis")]
   Content --> RabbitMQ[("RabbitMQ")]
   Content --> Redis
@@ -49,6 +52,9 @@ flowchart LR
   Search --> Elasticsearch[("Elasticsearch")]
   Recommend --> RabbitMQ
   Recommend --> Redis
+  Admin --> RabbitMQ
+  Admin --> Redis
+  Admin --> Review
   Gateway --> Nacos[("Nacos :8848")]
   Auth --> Nacos
   Content --> Nacos
@@ -56,6 +62,7 @@ flowchart LR
   Interaction --> Nacos
   Search --> Nacos
   Recommend --> Nacos
+  Admin --> Nacos
 ```
 
 - `dou-review-gateway` validates JWT, handles CORS, returns unified `401/403`, injects `X-User-Id`, `X-Role-Code`, and `X-Request-Id`, and routes migrated APIs to Cloud services.
@@ -65,6 +72,7 @@ flowchart LR
 - `dou-review-interaction-service` owns like, favorite, follow, and user report submission.
 - `dou-review-search-service` owns user search, admin index rebuild, and asynchronous Elasticsearch index sync.
 - `dou-review-recommend-service` owns recommendation query and asynchronous recommendation feedback persistence.
+- `dou-review-admin-service` owns dashboard metrics, admin user management, permissions, operation logs, report decisions, sensitive-word config query, and analytics overview.
 - Unmigrated `/api/v1/**` APIs are routed to the old monolith running on `8090`, so the demo remains available during migration.
 - Stage 1 uses the existing shared `dou_review` database. The service boundary is enforced in code and documentation first; schema splitting is deferred.
 
@@ -81,6 +89,7 @@ flowchart LR
 - `review`: review write/read and state.
 - `interaction`: like/favorite/follow/comment behavior and events.
 - `moderation`: sensitive word and moderation result generation.
+- `admin`: backstage governance, RBAC maintenance, audit log query, report decisions, and analytics.
 - `recommendation`: recommendation result generation only.
 - `search`: ES indexing and retrieval facade.
 
@@ -94,7 +103,7 @@ flowchart LR
 
 ## 6. Middleware Responsibilities
 - Nacos:
-  - Service discovery for Gateway, auth-service, content-service, review-service, interaction-service, search-service, and recommend-service.
+  - Service discovery for Gateway, auth-service, content-service, review-service, interaction-service, search-service, recommend-service, and admin-service.
   - Configuration center for later distributed environment overrides.
 - Redis:
   - SMS verification codes and send cooldowns.
@@ -119,10 +128,10 @@ flowchart LR
   - `timestamp`
 
 ## 8. Distributed Evidence Checklist
-- Nacos service list showing `dou-review-gateway`, `dou-review-auth-service`, `dou-review-content-service`, `dou-review-review-service`, `dou-review-interaction-service`, `dou-review-search-service`, and `dou-review-recommend-service`.
+- Nacos service list showing `dou-review-gateway`, `dou-review-auth-service`, `dou-review-content-service`, `dou-review-review-service`, `dou-review-interaction-service`, `dou-review-search-service`, `dou-review-recommend-service`, and `dou-review-admin-service`.
   - API port: `8848`
   - Console port in local Compose: `8849`
 - Gateway route configuration and startup logs.
-- Multi-service startup logs with ports `8080`, `8081`, `8082`, `8083`, `8084`, `8085`, and `8086`.
+- Multi-service startup logs with ports `8080`, `8081`, `8082`, `8083`, `8084`, `8085`, `8086`, and `8087`.
 - Gateway request headers showing `X-User-Id`, `X-Role-Code`, and `X-Request-Id` propagation.
 - RabbitMQ event queues `dou-review.search.events` and `dou-review.recommend.events`, Redis recommendation keys, and Elasticsearch index screenshots.
