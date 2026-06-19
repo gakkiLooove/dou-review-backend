@@ -76,18 +76,22 @@
 
         <div class="dream-panel ai-assist-card">
           <div>
-            <span class="stub dark">DEEPSEEK ASSIST</span>
+            <span class="stub dark">智能助手</span>
             <h3>AI 影评助手</h3>
-            <p>生成提纲、标题建议、润色正文，并检查剧透和敏感风险。AI 不会自动发布，只会辅助你修改草稿。</p>
+            <p>生成提纲、标题建议、润色正文，并检查剧透和敏感风险。生成内容不会自动发布，只会辅助你修改草稿。</p>
           </div>
           <div class="assist-actions">
-            <button :disabled="aiLoading" @click="runAiAssist('OUTLINE')">生成提纲</button>
-            <button :disabled="aiLoading" @click="runAiAssist('TITLE')">标题建议</button>
-            <button :disabled="aiLoading || form.content.length < 20" @click="runAiAssist('POLISH')">润色表达</button>
-            <button :disabled="aiLoading || form.content.length < 20" @click="runAiAssist('RISK')">风险检查</button>
+            <button :class="{ active: activeAssistType === 'OUTLINE' }" :disabled="aiLoading" @click="runAiAssist('OUTLINE')">生成提纲</button>
+            <button :class="{ active: activeAssistType === 'TITLE' }" :disabled="aiLoading" @click="runAiAssist('TITLE')">标题建议</button>
+            <button :class="{ active: activeAssistType === 'POLISH' }" :disabled="aiLoading || form.content.length < 20" @click="runAiAssist('POLISH')">润色表达</button>
+            <button :class="{ active: activeAssistType === 'RISK' }" :disabled="aiLoading || form.content.length < 20" @click="runAiAssist('RISK')">风险检查</button>
           </div>
           <el-skeleton v-if="aiLoading" :rows="3" animated />
           <div v-if="aiAssist" class="assist-result">
+            <div class="assist-state" :class="{ degraded: !aiAssist.aiAvailable }">
+              <strong>{{ activeAssistLabel }}</strong>
+              <span>{{ aiAssistStatus }}</span>
+            </div>
             <div v-if="aiAssist.titleSuggestions.length">
               <strong>标题建议</strong>
               <button v-for="item in aiAssist.titleSuggestions" :key="item" @click="applyTitle(item)">{{ item }}</button>
@@ -97,6 +101,7 @@
               <ol>
                 <li v-for="item in aiAssist.outline" :key="item">{{ item }}</li>
               </ol>
+              <button @click="applyOutline">使用提纲起草正文</button>
             </div>
             <div v-if="aiAssist.polishedContent" class="polish-box">
               <strong>润色版本</strong>
@@ -165,14 +170,19 @@ const router = useRouter();
 const movieRows = ref<MovieListItemVO[]>([]);
 const aiLoading = ref(false);
 const aiAssist = ref<ReviewAssistVO | null>(null);
+const activeAssistType = ref<'OUTLINE' | 'POLISH' | 'TITLE' | 'RISK'>('OUTLINE');
 const RECENT_REVIEWS_KEY = 'dou-review-user-recent-reviews';
 const emotionOptions: EmotionOption[] = [
   { key: 'heal', label: '治愈', tone: '#3fbf8f' },
   { key: 'burn', label: '热血', tone: '#f25f4c' },
-  { key: 'mystery', label: '悬疑', tone: '#6c63ff' },
+  { key: 'tense', label: '紧张', tone: '#ef4444' },
+  { key: 'heavy', label: '压抑', tone: '#475569' },
   { key: 'romance', label: '浪漫', tone: '#ed6ea0' },
-  { key: 'alone', label: '孤独', tone: '#64748b' },
-  { key: 'shock', label: '震撼', tone: '#f59e0b' }
+  { key: 'absurd', label: '荒诞', tone: '#8b5cf6' },
+  { key: 'thoughtful', label: '思辨', tone: '#2563eb' },
+  { key: 'shock', label: '震撼', tone: '#f59e0b' },
+  { key: 'warm', label: '温暖', tone: '#16a34a' },
+  { key: 'black-humor', label: '黑色幽默', tone: '#334155' }
 ];
 
 const form = reactive({
@@ -188,7 +198,7 @@ const form = reactive({
 const movies = computed<MovieOption[]>(() => (movieRows.value.length ? movieRows.value : [fallbackMovie]).map((movie) => ({
   id: movie.id,
   title: movie.title,
-  poster: posterForMovie(movie.id),
+  poster: posterForMovie(movie),
   emotionLabel: movieEmotionLabel(movie),
   year: movieYear(movie),
   rating: movie.score ?? 0
@@ -204,6 +214,20 @@ const checks = computed(() => [
 const inspiration = computed(() => {
   const emotion = form.emotions[0] || selectedMovie.value.emotionLabel;
   return `试着从“${emotion}”出发，写一个具体镜头，再写它为什么值得被记住。`;
+});
+const assistTypeNames = {
+  OUTLINE: '生成提纲',
+  TITLE: '标题建议',
+  POLISH: '润色表达',
+  RISK: '风险检查'
+};
+const activeAssistLabel = computed(() => assistTypeNames[activeAssistType.value]);
+const aiAssistStatus = computed(() => {
+  if (!aiAssist.value) return '';
+  if (aiAssist.value.aiAvailable) {
+    return '已生成建议，内容不会自动发布。';
+  }
+  return '智能生成响应较慢，当前展示站内写作建议，写影评流程不受影响。';
 });
 
 const toggleEmotion = (label: string) => {
@@ -221,6 +245,7 @@ const runAiAssist = async (assistType: 'OUTLINE' | 'POLISH' | 'TITLE' | 'RISK') 
     return;
   }
   try {
+    activeAssistType.value = assistType;
     aiLoading.value = true;
     const { data } = await reviewAssistApi({
       movieId: form.movieId,
@@ -233,16 +258,16 @@ const runAiAssist = async (assistType: 'OUTLINE' | 'POLISH' | 'TITLE' | 'RISK') 
       assistType
     });
     if (data.code !== 0 || !data.data) {
-      ElMessage.error(data.message || 'AI 助手生成失败');
+      ElMessage.error(data.message || '智能助手生成失败');
       return;
     }
     aiAssist.value = data.data;
     if (!data.data.aiAvailable) {
-      ElMessage.warning('DeepSeek 未配置或不可用，当前展示降级建议');
+      ElMessage.warning('智能生成响应较慢，已展示站内建议');
     }
   } catch (error) {
     console.error(error);
-    ElMessage.error('AI 影评助手暂不可用');
+    ElMessage.error('智能助手响应较慢，请稍后再试');
   } finally {
     aiLoading.value = false;
   }
@@ -251,6 +276,14 @@ const runAiAssist = async (assistType: 'OUTLINE' | 'POLISH' | 'TITLE' | 'RISK') 
 const applyTitle = (title: string) => {
   form.title = title.slice(0, 36);
   ElMessage.success('标题已应用');
+};
+
+const applyOutline = () => {
+  if (!aiAssist.value?.outline.length) return;
+  const outlineText = aiAssist.value.outline.map((item, index) => `${index + 1}. ${item}`).join('\n');
+  const next = `写作提纲：\n${outlineText}`;
+  form.content = form.content.trim() ? `${form.content.trim()}\n\n${next}` : next;
+  ElMessage.success('提纲已加入正文');
 };
 
 const applyPolish = () => {
@@ -395,18 +428,20 @@ onMounted(async () => {
 }
 
 .paint-box button {
-  border: 1px solid rgba(18,20,23,0.12);
+  border: 1px solid color-mix(in srgb, var(--paint) 42%, #d1d5db);
   border-radius: 999px;
   padding: 10px 14px;
-  color: var(--dr-ink);
-  background: #fff;
+  color: #101418;
+  background: color-mix(in srgb, var(--paint) 11%, #fff);
   cursor: pointer;
   font-weight: 900;
+  box-shadow: 0 8px 18px rgba(15,17,21,0.05);
 }
 
 .paint-box button.active {
-  border-color: color-mix(in srgb, var(--paint) 66%, #111);
-  background: color-mix(in srgb, var(--paint) 18%, #fff);
+  border-color: color-mix(in srgb, var(--paint) 72%, #111);
+  color: #08111f;
+  background: color-mix(in srgb, var(--paint) 34%, #fff);
 }
 
 .switch-row {
@@ -520,9 +555,40 @@ onMounted(async () => {
   cursor: not-allowed;
 }
 
+.assist-actions button.active {
+  color: #fff;
+  background: var(--dr-ink);
+}
+
 .assist-result {
   display: grid;
   gap: 16px;
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid rgba(18,20,23,0.08);
+  border-radius: 16px;
+  padding: 14px;
+  background: rgba(255,255,255,0.62);
+  overscroll-behavior: contain;
+}
+
+.assist-state {
+  border: 1px solid rgba(34,197,94,0.2);
+  border-radius: 14px;
+  padding: 12px;
+  color: #14532d;
+  background: #ecfdf3;
+}
+
+.assist-state.degraded {
+  border-color: rgba(199,165,109,0.3);
+  color: #5b3b00;
+  background: #fff6dd;
+}
+
+.assist-state span {
+  color: inherit;
+  line-height: 1.6;
 }
 
 .assist-result > div {
@@ -530,6 +596,11 @@ onMounted(async () => {
   gap: 9px;
   border-top: 1px solid rgba(18,20,23,0.08);
   padding-top: 14px;
+}
+
+.assist-result > div:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .assist-result strong {
@@ -544,10 +615,13 @@ onMounted(async () => {
 }
 
 .polish-box p {
+  max-height: 220px;
+  overflow-y: auto;
   border-radius: 14px;
   padding: 14px;
   background: rgba(18,20,23,0.04);
   white-space: pre-wrap;
+  overscroll-behavior: contain;
 }
 
 .risk-box span {

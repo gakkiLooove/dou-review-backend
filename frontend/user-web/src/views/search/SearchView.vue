@@ -51,6 +51,11 @@
             <p>用自然语言描述场景，也可以补充类型和时长倾向。</p>
           </div>
         </div>
+        <div class="preset-row">
+          <button v-for="preset in aiPresets" :key="preset.label" type="button" @click="applyAiPreset(preset)">
+            {{ preset.label }}
+          </button>
+        </div>
         <el-form label-position="top">
           <el-form-item label="类型偏好">
             <el-select v-model="aiForm.genres" multiple placeholder="可以多选，也可以留空">
@@ -79,24 +84,38 @@
             <h2>AI 推荐结果</h2>
             <p>{{ aiResult?.summary || '填写偏好后，AI 会给出推荐理由和观影提示。' }}</p>
           </div>
-          <span v-if="aiResult" class="provider">{{ aiResult.aiAvailable ? aiResult.model : '降级建议' }}</span>
+          <span v-if="aiResult" class="provider">{{ aiResult.aiAvailable ? '智能生成' : '站内建议' }}</span>
         </div>
-        <div v-if="aiResult" class="advice-list">
-          <button
+        <div v-if="aiLoading" class="ai-state">
+          <strong>正在生成推荐</strong>
+          <span>正在根据你的偏好筛选候选电影，普通搜索和浏览不受影响。</span>
+        </div>
+        <div v-else-if="aiResult" class="ai-state" :class="{ degraded: !aiResult.aiAvailable }">
+          <strong>{{ aiStateTitle }}</strong>
+          <span>{{ aiStateText }}</span>
+        </div>
+        <div v-if="aiStatusMessage && !aiLoading" class="ai-status">
+          {{ aiStatusMessage }}
+        </div>
+        <div v-if="!aiLoading && aiResult?.recommendations.length" class="advice-list">
+          <article
             v-for="item in aiResult.recommendations"
             :key="`${item.title}-${item.movieId ?? 'free'}`"
             class="advice-card"
-            @click="openAdvice(item)"
           >
             <span>{{ item.confidence }}</span>
             <strong>{{ item.title }}</strong>
             <p>{{ item.reason }}</p>
             <em>{{ item.fit }}</em>
-          </button>
+            <div class="advice-actions">
+              <button v-if="item.movieId" type="button" @click="openAdvice(item)">查看电影</button>
+              <button type="button" @click="commitSearch(item.title)">搜索片名</button>
+            </div>
+          </article>
         </div>
-        <div v-else class="empty-ai">
-          <strong>还没有 AI 结果</strong>
-          <p>如果没有配置 DeepSeek Key，服务会返回可演示的降级建议，普通搜索仍然可用。</p>
+        <div v-else-if="!aiLoading" class="empty-ai">
+          <strong>{{ aiEmptyTitle }}</strong>
+          <p>{{ aiEmptyText }}</p>
         </div>
         <div v-if="aiResult?.viewingTips.length" class="tip-row">
           <span v-for="item in aiResult.viewingTips" :key="item">{{ item }}</span>
@@ -141,7 +160,8 @@ import { queryMoviesApi } from '@/api/modules/movie';
 import { searchApi } from '@/api/modules/search';
 import { movieAdviceApi } from '@/api/modules/ai';
 import type { MovieAdviceItemVO, MovieAdviceVO, MovieListItemVO, SearchResultVO } from '@/api/types';
-import { movieEmotionLabel, movieGenres, movieYear, posterForMovie } from '@/utils/moviePresentation';
+import { DEFAULT_MOVIE_CATEGORIES, movieEmotionLabel, movieGenres, movieYear, posterForMovie } from '@/utils/moviePresentation';
+import { useAuthStore } from '@/stores/auth';
 
 interface SearchCard {
   id: number;
@@ -155,6 +175,7 @@ interface SearchCard {
 }
 
 const router = useRouter();
+const authStore = useAuthStore();
 const searchMode = ref<'search' | 'ai'>('search');
 const modeOptions = [
   { label: '精确搜索', value: 'search' },
@@ -169,6 +190,7 @@ const searchRows = ref<SearchResultVO[]>([]);
 const searchHistory = ref<string[]>([]);
 const aiLoading = ref(false);
 const aiResult = ref<MovieAdviceVO | null>(null);
+const aiStatusMessage = ref('');
 const aiForm = reactive({
   mood: '',
   genres: [] as string[],
@@ -176,13 +198,74 @@ const aiForm = reactive({
   durationPreference: '不限时长',
   audience: ''
 });
+const aiPresets = [
+  {
+    label: '周末放松',
+    mood: '轻松、治愈、节奏舒服',
+    genres: ['喜剧', '剧情'],
+    keywords: '温暖 有余味',
+    durationPreference: '两小时以内',
+    audience: '一个人或朋友'
+  },
+  {
+    label: '想看反转',
+    mood: '紧张、有反转、看完想讨论',
+    genres: ['悬疑', '剧情'],
+    keywords: '反转 伏笔',
+    durationPreference: '不限时长',
+    audience: '宿舍或朋友'
+  },
+  {
+    label: '高分经典',
+    mood: '想补一部公认高分经典',
+    genres: ['剧情'],
+    keywords: '高分 经典',
+    durationPreference: '不限时长',
+    audience: '一个人'
+  }
+];
 const SEARCH_HISTORY_KEY = 'dou-review-search-history';
 let searchTimer: number | undefined;
 
-const genres = ['科幻', '悬疑', '剧情', '动画', '爱情', '音乐', '家庭'];
-const years = [2026, 2025, 2024, 2019, 2014, 2010, 2001];
+const defaultYears = [2026, 2025, 2024, 2019, 2016, 2014, 2010, 2001];
 const hotKeywords = ['星际穿越', '反转', '亲情', '音乐', '高分'];
-const recommendedTags = ['科幻', '悬疑', '动画', '剧情'];
+const genres = computed(() => Array.from(new Set([
+  ...DEFAULT_MOVIE_CATEGORIES,
+  ...movieRows.value.flatMap((movie) => movie.categories)
+])));
+const years = computed(() => Array.from(new Set([
+  ...defaultYears,
+  ...movieRows.value
+    .map((movie) => Number(movieYear(movie)))
+    .filter((value) => Number.isFinite(value))
+])).sort((a, b) => b - a));
+const recommendedTags = computed(() => genres.value.slice(0, 10));
+const aiEmptyTitle = computed(() => {
+  if (aiResult.value && aiResult.value.recommendations.length === 0) {
+    return '没有匹配影片';
+  }
+  return '还没有 AI 结果';
+});
+const aiEmptyText = computed(() => {
+  if (aiResult.value && aiResult.value.recommendations.length === 0) {
+    return '当前条件没有命中候选电影，可以放宽类型、减少关键词，或先使用普通搜索。';
+  }
+  if (!authStore.isLoggedIn) {
+    return 'AI 选片需要登录后使用，普通电影搜索仍然可以继续浏览。';
+  }
+  return '智能生成响应较慢时，会先给出站内电影推荐，普通搜索仍然可用。';
+});
+const aiStateTitle = computed(() => {
+  if (!aiResult.value) return '';
+  return aiResult.value.aiAvailable ? '已生成推荐' : '当前为站内建议';
+});
+const aiStateText = computed(() => {
+  if (!aiResult.value) return '';
+  if (aiResult.value.aiAvailable) {
+    return '结果来自智能分析对站内候选电影的筛选。';
+  }
+  return '智能生成响应较慢，已根据站内电影评分、类型和标签生成建议。';
+});
 
 const filteredMovies = computed<SearchCard[]>(() => {
   if (keyword.value) {
@@ -191,7 +274,7 @@ const filteredMovies = computed<SearchCard[]>(() => {
       type: item.type,
       href: item.type === 'movie' ? `/movies/${item.refId}` : `/reviews/${item.refId}`,
       title: item.title,
-      poster: posterForMovie(item.refId),
+      poster: item.posterUrl || posterForMovie(item.refId),
       label: item.type === 'movie' ? '电影' : '影评',
       summary: item.type === 'movie' ? '来自电影索引的搜索结果' : '来自影评正文的搜索结果',
       meta: '搜索命中'
@@ -210,14 +293,14 @@ const filteredMovies = computed<SearchCard[]>(() => {
       type: 'movie' as const,
       href: `/movies/${movie.id}`,
       title: movie.title,
-      poster: posterForMovie(movie.id),
+      poster: posterForMovie(movie),
       label: movieEmotionLabel(movie),
       summary: movie.summary || '暂无简介',
       meta: `${movieGenres(movie).join(' / ')} · ${movieYear(movie)} · ★ ${movie.score ?? 0}`
     }));
 });
 const suggestionKeywords = computed(() => {
-  const source = [...searchHistory.value, ...hotKeywords, ...genres, ...recommendedTags];
+  const source = [...searchHistory.value, ...hotKeywords, ...genres.value, ...recommendedTags.value];
   const deduped = Array.from(new Set(source));
   const current = keyword.value.trim();
   return deduped
@@ -255,6 +338,13 @@ const askAi = async () => {
     ElMessage.warning('先写一点想看的感觉或类型');
     return;
   }
+  aiStatusMessage.value = '';
+  aiResult.value = null;
+  if (!authStore.isLoggedIn) {
+    aiStatusMessage.value = 'AI 选片需要登录后使用。请先登录，再回到本页继续生成推荐。';
+    ElMessage.warning('请先登录后使用 AI 选片');
+    return;
+  }
   try {
     aiLoading.value = true;
     const { data } = await movieAdviceApi({
@@ -265,19 +355,32 @@ const askAi = async () => {
       audience: aiForm.audience
     });
     if (data.code !== 0 || !data.data) {
-      ElMessage.error(data.message || 'AI 选片失败');
+      aiStatusMessage.value = data.message || '智能选片生成失败，请稍后重试。';
+      ElMessage.error(aiStatusMessage.value);
       return;
     }
     aiResult.value = data.data;
-    if (!data.data.aiAvailable) {
-      ElMessage.warning('DeepSeek 未配置或不可用，当前展示降级建议');
+    if (!data.data.recommendations.length) {
+      aiStatusMessage.value = '没有找到符合条件的候选电影，已保留当前结果提示。';
+    } else if (!data.data.aiAvailable) {
+      aiStatusMessage.value = '智能生成响应较慢，当前展示站内电影推荐。';
+      ElMessage.warning('智能生成响应较慢，已展示站内推荐');
     }
   } catch (error) {
     console.error(error);
-    ElMessage.error('AI 选片服务暂不可用');
+    aiStatusMessage.value = requestErrorMessage(error, '智能选片响应较慢，普通搜索仍然可用。');
+    ElMessage.error(aiStatusMessage.value);
   } finally {
     aiLoading.value = false;
   }
+};
+
+const applyAiPreset = (preset: typeof aiPresets[number]) => {
+  aiForm.mood = preset.mood;
+  aiForm.genres = [...preset.genres];
+  aiForm.keywords = preset.keywords;
+  aiForm.durationPreference = preset.durationPreference;
+  aiForm.audience = preset.audience;
 };
 
 const openAdvice = async (item: MovieAdviceItemVO) => {
@@ -312,9 +415,15 @@ const clearSearchHistory = () => {
 
 const selectTag = (value: string) => {
   genre.value = value;
-  keyword.value = value;
+  keyword.value = '';
+  searchRows.value = [];
   saveSearchHistory(value);
   void loadMovies();
+};
+
+const requestErrorMessage = (error: unknown, fallback: string) => {
+  const responseMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+  return responseMessage || fallback;
 };
 
 watch([genre], loadMovies);
@@ -431,13 +540,14 @@ onBeforeUnmount(() => {
 
 .quick-row button,
 .side-panel button {
-  border: 1px solid rgba(18,20,23,0.12);
+  border: 1px solid rgba(18,20,23,0.2);
   border-radius: 999px;
-  padding: 9px 13px;
+  padding: 9px 14px;
   color: var(--dr-ink);
-  background: #fff;
+  background: rgba(255,255,255,0.94);
   cursor: pointer;
-  font-weight: 800;
+  font-weight: 900;
+  box-shadow: 0 8px 18px rgba(15,17,21,0.05);
 }
 
 .ai-workspace,
@@ -453,6 +563,27 @@ onBeforeUnmount(() => {
   padding: 26px;
 }
 
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.preset-row button {
+  border: 1px solid rgba(18,20,23,0.12);
+  border-radius: 999px;
+  padding: 9px 12px;
+  color: var(--dr-ink);
+  background: #fff;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.preset-row button:hover {
+  border-color: rgba(199,165,109,0.72);
+}
+
 .provider {
   border-radius: 999px;
   padding: 7px 10px;
@@ -460,6 +591,42 @@ onBeforeUnmount(() => {
   background: #15171b;
   font-size: 12px;
   font-weight: 900;
+}
+
+.ai-state {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(34,197,94,0.2);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #14532d;
+  background: #ecfdf3;
+}
+
+.ai-state.degraded {
+  border-color: rgba(199,165,109,0.3);
+  color: #5b3b00;
+  background: #fff6dd;
+}
+
+.ai-state strong {
+  color: inherit;
+}
+
+.ai-state span {
+  line-height: 1.6;
+}
+
+.ai-status {
+  margin-bottom: 14px;
+  border: 1px solid rgba(199,165,109,0.3);
+  border-radius: 12px;
+  padding: 11px 13px;
+  color: #5b3b00;
+  background: #fff6dd;
+  line-height: 1.6;
+  font-weight: 800;
 }
 
 .advice-list {
@@ -476,7 +643,6 @@ onBeforeUnmount(() => {
   text-align: left;
   color: var(--dr-ink);
   background: #fff;
-  cursor: pointer;
 }
 
 .advice-card:hover {
@@ -500,6 +666,28 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--dr-muted);
   line-height: 1.7;
+}
+
+.advice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.advice-actions button {
+  border: 1px solid rgba(18,20,23,0.12);
+  border-radius: 999px;
+  padding: 8px 11px;
+  color: var(--dr-ink);
+  background: #fff;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.advice-actions button:first-child {
+  color: #fff;
+  background: var(--dr-ink);
 }
 
 .tip-row {
@@ -562,7 +750,7 @@ onBeforeUnmount(() => {
 .poster img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .result-card span {

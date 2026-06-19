@@ -11,5 +11,5 @@ public class MovieQueryDTO {
     private String categoryName;
     private String tagName;
     private Integer status;
-    private String sortBy = "createdAt";
+    private String sortBy = "sourceRank";
 }

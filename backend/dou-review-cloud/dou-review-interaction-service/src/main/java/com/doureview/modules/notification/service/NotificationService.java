@@ -13,4 +13,8 @@ public interface NotificationService {
     Long queryUnreadCount();
 
     void markRead(Long notificationId);
+
+    void deleteRead(Long notificationId);
+
+    int deleteAllRead();
 }

@@ -1,6 +1,9 @@
-# Deployment Scripts
+# 部署脚本目录
 
-Put environment bootstrap scripts here, such as:
-- local bootstrap
-- db init
-- backup and restore
+该目录用于存放部署和运维辅助脚本，例如：
+- 本地环境初始化脚本。
+- 数据库初始化脚本。
+- 备份和恢复脚本。
+- 演示环境启动脚本。
+
+当前项目的主要本地启动流程见 `docs/deployment.md`。

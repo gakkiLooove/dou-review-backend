@@ -1,12 +1,11 @@
-# API Design
+# 接口设计
 
-## 1. Global Rules
-- Base path: `/api/v1`
-- Media type: `application/json`
-- Auth: `Authorization: Bearer <jwt>`
-- Response wrapper: `Result<T>`
+## 1. 通用约定
+- 统一前缀：`/api/v1`
+- 数据格式：`application/json`
+- 鉴权方式：`Authorization: Bearer <jwt>`
+- 统一响应：`Result<T>`
 
-## 2. Result Schema
 ```json
 {
   "code": 0,
@@ -17,57 +16,50 @@
 }
 ```
 
-## 3. Gateway Compatibility
-The Spring Cloud version keeps the public HTTP contract stable. The frontend continues to call `/api/v1/**`; Gateway performs routing without changing Axios `baseURL`.
-
-- Gateway entry: `http://127.0.0.1:8080`
-- Auth service: `dou-review-auth-service`, port `8081`
-- Content service: `dou-review-content-service`, port `8082`
-- Review service: `dou-review-review-service`, port `8083`
-- Interaction service: `dou-review-interaction-service`, port `8084`
-- Search service: `dou-review-search-service`, port `8085`
-- Recommend service: `dou-review-recommend-service`, port `8086`
-- Admin service: `dou-review-admin-service`, port `8087`
-- AI service: `dou-review-ai-service`, port `8088`
-- Gateway injects trusted downstream headers after JWT validation:
+## 2. Gateway 路由归属
+- Gateway 地址：`http://127.0.0.1:8080`
+- 前端只调用 `/api/v1/**`，不直接访问具体业务服务。
+- Gateway 校验 JWT 后向下游传递：
   - `X-User-Id`
   - `X-Role-Code`
   - `X-Request-Id`
 
-Current Cloud route ownership:
-- `POST /api/v1/user/auth/login` -> auth-service
-- `POST /api/v1/user/auth/register` -> auth-service
-- `POST /api/v1/user/auth/sms-code` -> auth-service
-- `POST /api/v1/user/auth/sms-login` -> auth-service
-- `POST /api/v1/user/auth/refresh` -> auth-service
-- `GET /api/v1/user/auth/me` -> auth-service
-- `GET /api/v1/user/movies` -> content-service
-- `GET /api/v1/user/movies/{movieId}` -> content-service
-- `GET/POST/PUT /api/v1/admin/movies/**` -> content-service
-- `GET /api/v1/user/movies/{movieId}/reviews` -> review-service
-- `POST /api/v1/user/reviews` -> review-service
-- `GET /api/v1/user/reviews/**` -> review-service
-- `GET/PUT /api/v1/admin/reviews/**` -> review-service
-- `POST/DELETE /api/v1/user/interactions/**` -> interaction-service
-- `POST /api/v1/user/reports` -> interaction-service
-- `GET/PUT /api/v1/user/notifications/**` -> interaction-service
-- `GET /api/v1/user/search` -> search-service
-- `POST /api/v1/admin/search/reindex` -> search-service
-- `GET /api/v1/user/recommendations` -> recommend-service
-- `GET /api/v1/admin/dashboard/**` -> admin-service
-- `GET/PUT /api/v1/admin/users/**` -> admin-service
-- `GET/POST/PUT /api/v1/admin/permissions/**` -> admin-service
-- `GET /api/v1/admin/logs/**` -> admin-service
-- `GET/PUT /api/v1/admin/reports/**` -> admin-service
-- `GET /api/v1/admin/config/**` -> admin-service
-- `GET /api/v1/admin/analytics/**` -> admin-service
-- `POST /api/v1/user/ai/movie-advice` -> ai-service
-- `POST /api/v1/user/ai/review-assist` -> ai-service
-- `POST /api/v1/admin/ai/moderation-summary` -> ai-service
-- `GET /api/v1/admin/ai/usage` -> ai-service
-- Unmatched `/api/v1/**` APIs are not routed; new APIs must be explicitly owned by a Cloud service and Gateway route.
+当前路由归属：
+- `POST /api/v1/user/auth/login` -> `dou-review-auth-service`
+- `POST /api/v1/user/auth/register` -> `dou-review-auth-service`
+- `POST /api/v1/user/auth/sms-code` -> `dou-review-auth-service`
+- `POST /api/v1/user/auth/sms-login` -> `dou-review-auth-service`
+- `POST /api/v1/user/auth/refresh` -> `dou-review-auth-service`
+- `GET /api/v1/user/auth/me` -> `dou-review-auth-service`
+- `GET /api/v1/user/movies` -> `dou-review-content-service`
+- `GET /api/v1/user/movies/{movieId}` -> `dou-review-content-service`
+- `GET /api/v1/user/movies/{movieId}/reviews` -> `dou-review-review-service`
+- `GET/POST/PUT /api/v1/admin/movies/**` -> `dou-review-content-service`
+- `POST /api/v1/admin/movies/import/tmdb/top-rated` -> `dou-review-content-service`
+- `POST /api/v1/user/reviews` -> `dou-review-review-service`
+- `GET /api/v1/user/reviews/**` -> `dou-review-review-service`
+- `GET/PUT /api/v1/admin/reviews/**` -> `dou-review-review-service`
+- `POST/DELETE /api/v1/user/interactions/**` -> `dou-review-interaction-service`
+- `POST /api/v1/user/reports` -> `dou-review-interaction-service`
+- `GET/PUT /api/v1/user/notifications/**` -> `dou-review-interaction-service`
+- `GET /api/v1/user/search` -> `dou-review-search-service`
+- `POST /api/v1/admin/search/reindex` -> `dou-review-search-service`
+- `GET /api/v1/user/recommendations` -> `dou-review-recommend-service`
+- `GET /api/v1/admin/dashboard/**` -> `dou-review-admin-service`
+- `GET/PUT /api/v1/admin/users/**` -> `dou-review-admin-service`
+- `GET/POST/PUT /api/v1/admin/permissions/**` -> `dou-review-admin-service`
+- `GET /api/v1/admin/logs/**` -> `dou-review-admin-service`
+- `GET/PUT /api/v1/admin/reports/**` -> `dou-review-admin-service`
+- `GET /api/v1/admin/config/**` -> `dou-review-admin-service`
+- `GET /api/v1/admin/analytics/**` -> `dou-review-admin-service`
+- `POST /api/v1/user/ai/movie-advice` -> `dou-review-ai-service`
+- `POST /api/v1/user/ai/review-assist` -> `dou-review-ai-service`
+- `POST /api/v1/admin/ai/moderation-summary` -> `dou-review-ai-service`
+- `GET /api/v1/admin/ai/usage` -> `dou-review-ai-service`
 
-## 4. User-Side APIs
+未声明的 `/api/v1/**` 不再回退到单体，必须显式配置 Gateway 路由。
+
+## 3. 用户端接口
 - `POST /api/v1/user/auth/register`
 - `POST /api/v1/user/auth/login`
 - `POST /api/v1/user/auth/sms-code`
@@ -78,6 +70,7 @@ Current Cloud route ownership:
 - `PUT /api/v1/user/auth/profile`
 - `GET /api/v1/user/movies`
 - `GET /api/v1/user/movies/{id}`
+  - 返回电影来源和图片字段：`posterPath`、`posterUrl`、`backdropPath`、`backdropUrl`、`sourceProvider`、`sourceId`、`sourceUrl`、`sourceRank`。
 - `GET /api/v1/user/movies/{id}/reviews`
 - `POST /api/v1/user/reviews`
 - `GET /api/v1/user/reviews/{id}`
@@ -91,20 +84,25 @@ Current Cloud route ownership:
 - `DELETE /api/v1/user/interactions/follows/{followingId}`
 - `POST /api/v1/user/reports`
 - `GET /api/v1/user/search`
+  - 优先使用 Elasticsearch，失败时降级到 MySQL。
+  - 搜索结果包含 `posterUrl`，用于展示真实电影海报。
 - `GET /api/v1/user/recommendations`
 - `GET /api/v1/user/notifications`
 - `GET /api/v1/user/notifications/unread-count`
 - `PUT /api/v1/user/notifications/{id}/read`
-  - Notification read APIs are served by interaction-service.
+- `DELETE /api/v1/user/notifications/{id}`
+  - 仅允许删除当前用户自己的已读消息；未读消息需先标记已读。
+- `DELETE /api/v1/user/notifications/read`
+  - 清空当前用户所有已读消息，返回删除数量。
 - `POST /api/v1/user/ai/movie-advice`
-  - Body: `{ "mood": "想看安静但有余味的电影", "genres": ["剧情"], "keywords": "亲情", "durationPreference": "两小时以内", "audience": "个人观看" }`
-  - Returns movie suggestions, reasons, fit notes, confidence labels, viewing tips, and an `aiAvailable` flag.
+  - 示例请求：`{ "mood": "想看安静但有余味的电影", "genres": ["剧情"], "keywords": "亲情", "durationPreference": "两小时以内", "audience": "个人观看" }`
+- `POST /api/v1/user/ai/movie-insight`
+  - 示例请求：`{ "movieId": 1, "focus": "写影评切入" }`
+  - 返回：`aiAvailable`、`summary`、`themes`、`reviewAngles`、`watchTips`、`spoilerWarning`。
 - `POST /api/v1/user/ai/review-assist`
-  - Body: `{ "movieId": 1, "rating": 8, "draftContent": "影评草稿", "assistType": "OUTLINE" }`
-  - `assistType`: `OUTLINE`, `POLISH`, `TITLE`, or `RISK`.
-  - Returns title suggestions, writing outline, polished content, risk tips, and an `aiAvailable` flag.
+  - 示例请求：`{ "movieId": 1, "rating": 8, "draftContent": "影评草稿", "assistType": "OUTLINE" }`
 
-## 5. Admin-Side APIs
+## 4. 管理端接口
 - `GET /api/v1/admin/dashboard/metrics`
 - `GET /api/v1/admin/users`
 - `PUT /api/v1/admin/users/{id}/status`
@@ -113,6 +111,12 @@ Current Cloud route ownership:
 - `POST /api/v1/admin/movies`
 - `PUT /api/v1/admin/movies/{id}`
 - `PUT /api/v1/admin/movies/{id}/status`
+- `POST /api/v1/admin/movies/import/tmdb/top-rated`
+  - 示例请求：`{ "limit": 250, "language": "zh-CN" }`
+  - `limit` 支持 `100` 或 `250`。
+  - 需要配置 `TMDB_READ_ACCESS_TOKEN`。
+  - 按 `(sourceProvider=TMDB, sourceId=<tmdb movie id>)` 幂等更新。
+  - 返回：`{ "added": 0, "updated": 0, "skipped": 0, "failures": [] }`
 - `GET /api/v1/admin/reviews`
 - `PUT /api/v1/admin/reviews/{id}/moderate`
 - `GET /api/v1/admin/reports`
@@ -124,58 +128,24 @@ Current Cloud route ownership:
 - `GET /api/v1/admin/analytics/overview`
 - `POST /api/v1/admin/search/reindex`
 - `POST /api/v1/admin/ai/moderation-summary`
-  - Body: `{ "reviewId": 1 }` or `{ "reportId": 1 }`
-  - Returns summary, risk level, risk reasons, suggested action, admin note, and an `aiAvailable` flag.
 - `GET /api/v1/admin/ai/usage`
-  - Returns today's AI calls, failures, average latency, and calls grouped by scenario.
 
-Admin role rules:
-- dashboard: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`, `ADMIN_USER`, `ADMIN_AUDIT`
-- users: `ADMIN_SUPER`, `ADMIN_USER`
-- permissions: `ADMIN_SUPER`
-- logs: `ADMIN_SUPER`, `ADMIN_AUDIT`
-- reports: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`
-- config: `ADMIN_SUPER`, `ADMIN_CONTENT`
-- analytics: `ADMIN_SUPER`
-- admin AI: `ADMIN_SUPER`, `ADMIN_CONTENT`, `ADMIN_REVIEW`, `ADMIN_AUDIT`
+## 5. 状态约定
+- 电影状态：`1` 上架，`0` 下架。
+- 影评状态：`0` 待审核，`1` 已通过，`2` 已拒绝。
+- 举报状态：`0` 待处理，`1` 已采纳，`2` 已驳回。
 
-## 6. Status Conventions
-- Movie status: `1` published, `0` offline.
-- Review status: `0` pending, `1` approved, `2` rejected.
-- Report status: `0` pending, `1` accepted, `2` rejected.
+## 6. 后台权限
+- 仪表盘：`ADMIN_SUPER`、`ADMIN_CONTENT`、`ADMIN_REVIEW`、`ADMIN_USER`、`ADMIN_AUDIT`
+- 用户管理：`ADMIN_SUPER`、`ADMIN_USER`
+- 内容管理：`ADMIN_SUPER`、`ADMIN_CONTENT`
+- 影评和举报：`ADMIN_SUPER`、`ADMIN_CONTENT`、`ADMIN_REVIEW`
+- 权限中心：`ADMIN_SUPER`
+- 日志审计：`ADMIN_SUPER`、`ADMIN_AUDIT`
+- AI 治理：`ADMIN_SUPER`、`ADMIN_CONTENT`、`ADMIN_REVIEW`、`ADMIN_AUDIT`
 
-## 7. SMS Authentication
-- `POST /api/v1/user/auth/sms-code`
-  - Body: `{ "mobile": "13800000000", "scene": "LOGIN" }`
-  - `scene`: `LOGIN` or `REGISTER`.
-  - Verification codes are valid for 5 minutes and can be requested once per 60 seconds for the same mobile and scene.
-- `POST /api/v1/user/auth/sms-login`
-  - Body: `{ "mobile": "13800000000", "code": "123456" }`
-  - Existing users receive normal JWT tokens.
-  - New mobiles are registered as `USER` and can continue logging in by SMS code.
-- `POST /api/v1/user/auth/register`
-  - Body: `{ "mobile": "13800000000", "code": "123456", "nickname": "viewer", "password": "Demo123456" }`
-  - `password` is optional. If provided, it must be 8-32 characters and contain both letters and digits.
-- `PUT /api/v1/user/auth/profile`
-  - Body: `{ "nickname": "new_name" }`
-  - Updates the current logged-in user's display name.
-
-## 8. Search Operations
-- `GET /api/v1/user/search`
-  - Uses Elasticsearch first and falls back to MySQL when Elasticsearch is unavailable.
-- `POST /api/v1/admin/search/reindex`
-  - Rebuilds movie and approved review documents into Elasticsearch.
-  - Requires an admin token with `ADMIN_SUPER` or `ADMIN_CONTENT`.
-- `GET /api/v1/user/recommendations`
-  - Returns Redis-cached recommendation results based on movie score and user behavior feedback.
-  - Requires a user or admin access token.
-
-## 9. AI Operations
-- AI is always called through `dou-review-ai-service`; frontend code never calls DeepSeek directly and never stores the API key.
-- Runtime configuration:
-  - `DEEPSEEK_API_KEY`
-  - `DEEPSEEK_BASE_URL` (default `https://api.deepseek.com`)
-  - `DEEPSEEK_MODEL` (default `deepseek-v4-pro`)
-  - `AI_FEATURE_ENABLED` (default `true`)
-- When the key is missing or the upstream provider fails, the service returns a structured fallback response with `aiAvailable=false`; normal search, recommendation, review submission, and admin moderation still work.
-- AI request logs are stored in `ai_interaction_log` with summarized input/output only, not full sensitive long text.
+## 7. AI 接口策略
+- 前端不直接保存或调用 DeepSeek Key。
+- `DEEPSEEK_API_KEY` 缺失或上游失败时，AI 服务返回 `aiAvailable=false` 的结构化降级结果。
+- 用户端 AI 覆盖三类演示场景：`MOVIE_ADVICE`、`MOVIE_INSIGHT`、`REVIEW_ASSIST`。
+- 普通搜索、推荐、影评发布和后台审核流程不依赖 AI 成功。

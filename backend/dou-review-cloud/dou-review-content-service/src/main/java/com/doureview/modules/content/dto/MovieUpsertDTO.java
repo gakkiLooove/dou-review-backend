@@ -25,6 +25,16 @@ public class MovieUpsertDTO {
     private Double score = 0.0;
 
     private Integer status = 1;
+    private String originalTitle;
+    private String originalLanguage;
+    private String posterPath;
+    private String backdropPath;
+    private String sourceProvider;
+    private String sourceId;
+    private String sourceUrl;
+    private Integer sourceRank;
+    private Long voteCount;
+    private Double popularity;
     private List<String> categories = List.of();
     private List<String> tags = List.of();
     private List<String> directors = List.of();

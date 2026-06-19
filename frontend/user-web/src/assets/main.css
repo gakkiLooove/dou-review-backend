@@ -7,6 +7,7 @@
   --dr-surface-strong: #0f1115;
   --dr-surface-soft: #ece8df;
   --dr-text: #121417;
+  --dr-ink: var(--dr-text);
   --dr-muted: #6d7178;
   --dr-subtle: #9a9da3;
   --dr-line: rgba(18, 20, 23, 0.1);
@@ -16,7 +17,9 @@
   --dr-blue: #3d6fda;
   --dr-green: #18795b;
   --dr-red: #b42318;
+  --dr-danger: var(--dr-red);
   --dr-shadow: 0 24px 70px rgba(15, 17, 21, 0.08);
+  --dr-shadow-soft: var(--dr-shadow);
   --dream-coral: var(--dr-accent);
   --dream-pink: var(--dr-accent-deep);
   --dream-blue: var(--dr-blue);

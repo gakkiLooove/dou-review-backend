@@ -17,9 +17,11 @@
           <p>{{ review.content }}</p>
         </article>
         <div class="action-row">
-          <el-button type="primary" plain @click="like">点赞 {{ review.likeCount }}</el-button>
-          <el-button type="warning" plain @click="favorite">收藏 {{ review.favoriteCount }}</el-button>
-          <el-button type="danger" plain @click="reportVisible = true">举报</el-button>
+          <el-button type="primary" plain :disabled="!canInteract" @click="like">{{ liked ? '取消点赞' : '点赞' }} {{ review.likeCount }}</el-button>
+          <el-button type="warning" plain :disabled="!canInteract" @click="favorite">{{ favorited ? '取消收藏' : '收藏' }} {{ review.favoriteCount }}</el-button>
+          <el-button v-if="!isOwnReview" type="danger" plain :disabled="!canInteract" @click="reportVisible = true">举报</el-button>
+          <el-tag v-else type="info">我的影评</el-tag>
+          <span v-if="!canInteract" class="action-hint">{{ interactionHint }}</span>
         </div>
       </template>
       <el-empty v-else description="影评不存在或尚未审核通过" />
@@ -57,14 +59,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import PageBackButton from '@/components/PageBackButton.vue';
 import { createCommentApi, getReviewDetailApi, queryCommentsApi } from '@/api/modules/review';
-import { favoriteReviewApi, likeReviewApi } from '@/api/modules/interaction';
+import { favoriteReviewApi, likeReviewApi, unfavoriteReviewApi, unlikeReviewApi } from '@/api/modules/interaction';
 import { createReportApi } from '@/api/modules/report';
 import type { CommentVO, ReviewDetailVO } from '@/api/types';
+import { useAuthStore } from '@/stores/auth';
 
 interface StoredInteractionEntry {
   reviewId: number;
@@ -75,13 +78,25 @@ interface StoredInteractionEntry {
 }
 
 const route = useRoute();
+const authStore = useAuthStore();
 const review = ref<ReviewDetailVO | null>(null);
 const comments = ref<CommentVO[]>([]);
 const loading = ref(false);
 const commentContent = ref('');
 const reportVisible = ref(false);
 const reportReason = ref('');
+const interactionRows = ref<StoredInteractionEntry[]>([]);
 const INTERACTIONS_KEY = 'dou-review-user-interactions';
+const canInteract = computed(() => review.value?.status === 1);
+const isOwnReview = computed(() => Boolean(review.value && authStore.userInfo?.userId === review.value.userId));
+const liked = computed(() => Boolean(review.value && hasRememberedInteraction(review.value.reviewId, 'like')));
+const favorited = computed(() => Boolean(review.value && hasRememberedInteraction(review.value.reviewId, 'favorite')));
+const interactionHint = computed(() => {
+  if (!review.value) return '';
+  if (review.value.status === 0) return '影评待审核，通过后才能互动';
+  if (review.value.status === 2) return '影评未通过审核，不能互动';
+  return '';
+});
 
 const statusText = (status: number) => {
   if (status === 1) return '已发布';
@@ -97,8 +112,22 @@ const loadDetail = async () => {
       getReviewDetailApi(reviewId),
       queryCommentsApi(reviewId)
     ]);
-    review.value = detailRes.data.code === 0 ? detailRes.data.data : null;
-    comments.value = commentRes.data.code === 0 && commentRes.data.data ? commentRes.data.data : [];
+    if (detailRes.data.code !== 0 || !detailRes.data.data) {
+      review.value = null;
+      comments.value = [];
+      ElMessage.error(detailRes.data.message || '影评详情加载失败');
+      return;
+    }
+    review.value = detailRes.data.data;
+    if (commentRes.data.code !== 0) {
+      comments.value = [];
+      ElMessage.error(commentRes.data.message || '评论加载失败');
+      return;
+    }
+    comments.value = commentRes.data.data ?? [];
+  } catch (error) {
+    console.error(error);
+    ElMessage.error(requestErrorMessage(error, '影评详情加载失败'));
   } finally {
     loading.value = false;
   }
@@ -106,29 +135,58 @@ const loadDetail = async () => {
 
 const like = async () => {
   if (!review.value) return;
-  const res = await likeReviewApi(review.value.reviewId);
-  if (res.data.code === 0) {
-    rememberInteraction('like');
-    ElMessage.success('已点赞');
+  if (!ensureCanInteract()) return;
+  try {
+    const shouldCancel = liked.value;
+    const res = shouldCancel
+      ? await unlikeReviewApi(review.value.reviewId)
+      : await likeReviewApi(review.value.reviewId);
+    if (res.data.code !== 0) {
+      ElMessage.error(res.data.message || (shouldCancel ? '取消点赞失败' : '点赞失败'));
+      return;
+    }
+    if (shouldCancel) {
+      forgetInteraction('like');
+      ElMessage.success('已取消点赞');
+    } else {
+      rememberInteraction('like');
+      ElMessage.success('已点赞');
+    }
     await loadDetail();
+  } catch (error) {
+    ElMessage.error(requestErrorMessage(error, liked.value ? '取消点赞失败，请稍后重试' : '点赞失败，请稍后重试'));
   }
 };
 
 const favorite = async () => {
   if (!review.value) return;
-  const res = await favoriteReviewApi(review.value.reviewId);
-  if (res.data.code === 0) {
-    rememberInteraction('favorite');
-    ElMessage.success('已收藏');
+  if (!ensureCanInteract()) return;
+  try {
+    const shouldCancel = favorited.value;
+    const res = shouldCancel
+      ? await unfavoriteReviewApi(review.value.reviewId)
+      : await favoriteReviewApi(review.value.reviewId);
+    if (res.data.code !== 0) {
+      ElMessage.error(res.data.message || (shouldCancel ? '取消收藏失败' : '收藏失败'));
+      return;
+    }
+    if (shouldCancel) {
+      forgetInteraction('favorite');
+      ElMessage.success('已取消收藏');
+    } else {
+      rememberInteraction('favorite');
+      ElMessage.success('已收藏');
+    }
     await loadDetail();
+  } catch (error) {
+    ElMessage.error(requestErrorMessage(error, favorited.value ? '取消收藏失败，请稍后重试' : '收藏失败，请稍后重试'));
   }
 };
 
 const rememberInteraction = (action: StoredInteractionEntry['action']) => {
   if (!review.value) return;
   try {
-    const raw = localStorage.getItem(INTERACTIONS_KEY);
-    const rows = raw ? JSON.parse(raw) as StoredInteractionEntry[] : [];
+    const rows = readInteractions();
     const next: StoredInteractionEntry = {
       reviewId: review.value.reviewId,
       movieId: review.value.movieId,
@@ -140,8 +198,30 @@ const rememberInteraction = (action: StoredInteractionEntry['action']) => {
       INTERACTIONS_KEY,
       JSON.stringify([next, ...rows.filter((item) => !(item.reviewId === next.reviewId && item.action === action))].slice(0, 12))
     );
+    interactionRows.value = readInteractions();
   } catch (error) {
     console.warn('Failed to persist interaction', error);
+  }
+};
+
+const forgetInteraction = (action: StoredInteractionEntry['action']) => {
+  if (!review.value) return;
+  const next = readInteractions().filter((item) => !(item.reviewId === review.value?.reviewId && item.action === action));
+  localStorage.setItem(INTERACTIONS_KEY, JSON.stringify(next));
+  interactionRows.value = next;
+};
+
+const hasRememberedInteraction = (reviewId: number, action: StoredInteractionEntry['action']) =>
+  interactionRows.value.some((item) => item.reviewId === reviewId && item.action === action);
+
+const readInteractions = () => {
+  try {
+    const raw = localStorage.getItem(INTERACTIONS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed as StoredInteractionEntry[] : [];
+  } catch (error) {
+    console.warn('Failed to read interactions', error);
+    return [];
   }
 };
 
@@ -150,11 +230,18 @@ const submitComment = async () => {
     ElMessage.warning('请先填写评论内容');
     return;
   }
-  const res = await createCommentApi({ reviewId: review.value.reviewId, content: commentContent.value.trim() });
-  if (res.data.code === 0) {
+  if (!ensureCanInteract()) return;
+  try {
+    const res = await createCommentApi({ reviewId: review.value.reviewId, content: commentContent.value.trim() });
+    if (res.data.code !== 0) {
+      ElMessage.error(res.data.message || '评论发送失败');
+      return;
+    }
     commentContent.value = '';
     ElMessage.success('评论已发送');
     await loadDetail();
+  } catch (error) {
+    ElMessage.error(requestErrorMessage(error, '评论发送失败，请稍后重试'));
   }
 };
 
@@ -163,15 +250,42 @@ const submitReport = async () => {
     ElMessage.warning('请填写举报原因');
     return;
   }
-  const res = await createReportApi({ targetType: 'REVIEW', targetId: review.value.reviewId, reason: reportReason.value.trim() });
-  if (res.data.code === 0) {
+  if (!ensureCanInteract()) return;
+  if (isOwnReview.value) {
+    ElMessage.warning('不能举报自己的影评');
+    return;
+  }
+  try {
+    const res = await createReportApi({ targetType: 'REVIEW', targetId: review.value.reviewId, reason: reportReason.value.trim() });
+    if (res.data.code !== 0) {
+      ElMessage.error(res.data.message || '举报提交失败');
+      return;
+    }
     reportVisible.value = false;
     reportReason.value = '';
     ElMessage.success('举报已提交');
+  } catch (error) {
+    ElMessage.error(requestErrorMessage(error, '举报提交失败，请稍后重试'));
   }
 };
 
-onMounted(loadDetail);
+const ensureCanInteract = () => {
+  if (canInteract.value) {
+    return true;
+  }
+  ElMessage.warning(interactionHint.value || '当前影评暂不能互动');
+  return false;
+};
+
+const requestErrorMessage = (error: unknown, fallback: string) => {
+  const responseMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+  return responseMessage || fallback;
+};
+
+onMounted(() => {
+  interactionRows.value = readInteractions();
+  void loadDetail();
+});
 </script>
 
 <style scoped>
@@ -226,9 +340,16 @@ onMounted(loadDetail);
 
 .action-row {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 18px;
+}
+
+.action-hint {
+  color: #8a6a3d;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .compact {

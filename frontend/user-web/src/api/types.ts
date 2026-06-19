@@ -14,11 +14,23 @@ export interface PageVO<T> {
 export interface MovieListItemVO {
   id: number;
   title: string;
+  originalTitle: string | null;
+  originalLanguage: string | null;
   summary: string;
   releaseDate: string | null;
   durationMinutes: number | null;
   score: number;
   status: number;
+  posterPath: string | null;
+  posterUrl: string | null;
+  backdropPath: string | null;
+  backdropUrl: string | null;
+  sourceProvider: string | null;
+  sourceId: string | null;
+  sourceUrl: string | null;
+  sourceRank: number | null;
+  voteCount: number | null;
+  popularity: number | null;
   categories: string[];
   tags: string[];
 }
@@ -71,6 +83,7 @@ export interface SearchResultVO {
   type: 'movie' | 'review';
   refId: number;
   title: string;
+  posterUrl: string | null;
 }
 
 export interface RecommendationVO {
@@ -93,6 +106,17 @@ export interface MovieAdviceVO {
   summary: string;
   recommendations: MovieAdviceItemVO[];
   viewingTips: string[];
+}
+
+export interface MovieInsightVO {
+  aiAvailable: boolean;
+  provider: string;
+  model: string;
+  summary: string;
+  themes: string[];
+  reviewAngles: string[];
+  watchTips: string[];
+  spoilerWarning: string;
 }
 
 export interface ReviewAssistVO {

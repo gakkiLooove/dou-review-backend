@@ -33,11 +33,17 @@ public class AiContextRepository {
                         List.of(),
                         List.of()
                 ));
-        return rows.stream()
+        List<MovieBrief> enrichedRows = rows.stream()
                 .map(movie -> movie.withTaxonomy(queryNames("category", movie.id()), queryNames("tag", movie.id())))
+                .toList();
+        List<MovieBrief> matchedRows = enrichedRows.stream()
                 .filter(movie -> matches(movie, keyword, genres))
                 .limit(12)
                 .toList();
+        if (!matchedRows.isEmpty() || enrichedRows.isEmpty()) {
+            return matchedRows;
+        }
+        return enrichedRows.stream().limit(12).toList();
     }
 
     public MovieBrief requireMovie(Long movieId) {
@@ -66,6 +72,36 @@ public class AiContextRepository {
             return new MovieBrief(movieId, "未知电影", "电影信息暂不可用", null, null, List.of(), List.of());
         }
         return movie;
+    }
+
+    public List<ReviewSnippet> queryPublishedReviewSnippets(Long movieId) {
+        if (movieId == null) {
+            return List.of();
+        }
+        return jdbcTemplate.query("""
+                        select r.id, r.rating, r.spoiler_flag, rc.content
+                        from review r
+                        left join review_content rc on rc.review_id = r.id
+                            and rc.version_no = (
+                                select max(rc2.version_no)
+                                from review_content rc2
+                                where rc2.review_id = r.id and coalesce(rc2.is_deleted, 0) = 0
+                            )
+                        where r.movie_id = ?
+                          and r.status = 1
+                          and r.is_deleted = 0
+                        order by r.created_at desc
+                        limit 5
+                        """,
+                ps -> ps.setLong(1, movieId),
+                (rs, rowNum) -> new ReviewSnippet(
+                        rs.getLong("id"),
+                        rs.getObject("rating", Integer.class),
+                        rs.getInt("spoiler_flag") == 1,
+                        rs.getString("content")
+                )).stream()
+                .filter(review -> StringUtils.hasText(review.content()))
+                .toList();
     }
 
     public ReviewContext queryReview(Long reviewId) {
@@ -182,6 +218,14 @@ public class AiContextRepository {
             Integer rating,
             boolean spoiler,
             Integer status,
+            String content
+    ) {
+    }
+
+    public record ReviewSnippet(
+            Long reviewId,
+            Integer rating,
+            boolean spoiler,
             String content
     ) {
     }

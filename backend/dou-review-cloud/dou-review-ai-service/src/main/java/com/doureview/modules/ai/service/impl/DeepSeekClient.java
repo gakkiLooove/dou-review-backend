@@ -3,11 +3,13 @@ package com.doureview.modules.ai.service.impl;
 import com.doureview.config.DeepSeekProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,7 @@ public class DeepSeekClient {
         this.objectMapper = objectMapper;
         this.restClient = RestClient.builder()
                 .baseUrl(normalizeBaseUrl(properties.getBaseUrl()))
+                .requestFactory(requestFactory())
                 .build();
     }
 
@@ -50,7 +53,7 @@ public class DeepSeekClient {
                 Map.of("role", "user", "content", userPrompt)
         ));
         body.put("temperature", 0.35);
-        body.put("max_tokens", 1200);
+        body.put("max_tokens", 900);
         body.put("response_format", Map.of("type", "json_object"));
 
         String response = restClient.post()
@@ -85,5 +88,13 @@ public class DeepSeekClient {
             return "https://api.deepseek.com";
         }
         return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+    }
+
+    private SimpleClientHttpRequestFactory requestFactory() {
+        Duration timeout = Duration.ofSeconds(Math.max(1, properties.getTimeoutSeconds()));
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(timeout);
+        factory.setReadTimeout(timeout);
+        return factory;
     }
 }

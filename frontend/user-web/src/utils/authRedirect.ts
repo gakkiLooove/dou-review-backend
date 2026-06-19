@@ -1,7 +1,7 @@
 import type { AuthTokenVO } from '@/api/modules/auth';
 import { useAuthStore } from '@/stores/auth';
 
-const ADMIN_BASE_URL = (import.meta.env.VITE_ADMIN_BASE_URL || 'http://127.0.0.1:5174').replace(/\/$/, '');
+const ADMIN_BASE_URL = (import.meta.env.VITE_ADMIN_BASE_URL || 'http://localhost:5174').replace(/\/$/, '');
 const ADMIN_PROBE_TIMEOUT_MS = 1500;
 const REDIRECT_QUERY_KEY = 'redirect';
 

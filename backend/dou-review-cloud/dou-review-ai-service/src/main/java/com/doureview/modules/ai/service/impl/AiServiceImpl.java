@@ -3,12 +3,14 @@ package com.doureview.modules.ai.service.impl;
 import com.doureview.common.util.SecurityUtil;
 import com.doureview.modules.ai.dto.ModerationSummaryRequest;
 import com.doureview.modules.ai.dto.MovieAdviceRequest;
+import com.doureview.modules.ai.dto.MovieInsightRequest;
 import com.doureview.modules.ai.dto.ReviewAssistRequest;
 import com.doureview.modules.ai.service.AiService;
 import com.doureview.modules.ai.vo.AiUsageVO;
 import com.doureview.modules.ai.vo.ModerationSummaryVO;
 import com.doureview.modules.ai.vo.MovieAdviceItemVO;
 import com.doureview.modules.ai.vo.MovieAdviceVO;
+import com.doureview.modules.ai.vo.MovieInsightVO;
 import com.doureview.modules.ai.vo.ReviewAssistVO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,6 +27,7 @@ import java.util.stream.Collectors;
 public class AiServiceImpl implements AiService {
 
     private static final String MOVIE_ADVICE = "MOVIE_ADVICE";
+    private static final String MOVIE_INSIGHT = "MOVIE_INSIGHT";
     private static final String REVIEW_ASSIST = "REVIEW_ASSIST";
     private static final String MODERATION_SUMMARY = "MODERATION_SUMMARY";
 
@@ -63,6 +66,31 @@ public class AiServiceImpl implements AiService {
         } catch (Exception ex) {
             MovieAdviceVO fallback = fallbackMovieAdvice(candidates, false);
             log(userId, roleCode, MOVIE_ADVICE, inputSummary, fallback.summary(), "FAILED", startedAt, ex.getMessage());
+            return fallback;
+        }
+    }
+
+    @Override
+    public MovieInsightVO movieInsight(MovieInsightRequest request) {
+        Long userId = SecurityUtil.currentUserId();
+        String roleCode = SecurityUtil.currentRoleCode();
+        AiContextRepository.MovieBrief movie = contextRepository.requireMovie(request.getMovieId());
+        List<AiContextRepository.ReviewSnippet> reviews = contextRepository.queryPublishedReviewSnippets(movie.id());
+        String inputSummary = "movie=%s, focus=%s".formatted(movie.title(), safe(request.getFocus()));
+        Instant startedAt = Instant.now();
+        try {
+            if (!deepSeekClient.available()) {
+                MovieInsightVO fallback = fallbackMovieInsight(movie, reviews, false);
+                log(userId, roleCode, MOVIE_INSIGHT, inputSummary, fallback.summary(), "DEGRADED", startedAt, "DeepSeek API key is not configured");
+                return fallback;
+            }
+            String content = deepSeekClient.completeJson(movieInsightSystemPrompt(), movieInsightUserPrompt(movie, reviews, request));
+            MovieInsightVO vo = parseMovieInsight(content, movie, reviews);
+            log(userId, roleCode, MOVIE_INSIGHT, inputSummary, vo.summary(), "SUCCESS", startedAt, null);
+            return vo;
+        } catch (Exception ex) {
+            MovieInsightVO fallback = fallbackMovieInsight(movie, reviews, false);
+            log(userId, roleCode, MOVIE_INSIGHT, inputSummary, fallback.summary(), "FAILED", startedAt, ex.getMessage());
             return fallback;
         }
     }
@@ -144,6 +172,28 @@ public class AiServiceImpl implements AiService {
         return new MovieAdviceVO(true, deepSeekClient.provider(), deepSeekClient.model(), text(root, "summary"), items, stringList(root.path("viewingTips")));
     }
 
+    private MovieInsightVO parseMovieInsight(String content,
+                                             AiContextRepository.MovieBrief movie,
+                                             List<AiContextRepository.ReviewSnippet> reviews) throws Exception {
+        JsonNode root = objectMapper.readTree(content);
+        List<String> themes = stringList(root.path("themes"));
+        List<String> reviewAngles = stringList(root.path("reviewAngles"));
+        List<String> watchTips = stringList(root.path("watchTips"));
+        if (themes.isEmpty() && reviewAngles.isEmpty() && watchTips.isEmpty()) {
+            return fallbackMovieInsight(movie, reviews, true);
+        }
+        return new MovieInsightVO(
+                true,
+                deepSeekClient.provider(),
+                deepSeekClient.model(),
+                text(root, "summary"),
+                themes,
+                reviewAngles,
+                watchTips,
+                text(root, "spoilerWarning")
+        );
+    }
+
     private ReviewAssistVO parseReviewAssist(String content) throws Exception {
         JsonNode root = objectMapper.readTree(content);
         return new ReviewAssistVO(
@@ -186,9 +236,43 @@ public class AiServiceImpl implements AiService {
                 available,
                 deepSeekClient.provider(),
                 deepSeekClient.model(),
-                available ? "AI 返回内容不完整，已用候选电影补齐推荐。" : "AI 暂不可用，已展示基于站内数据的备选推荐。",
+                available ? "智能生成返回内容不完整，已用候选电影补齐推荐。" : "智能生成响应较慢，已展示基于站内数据的备选推荐。",
                 items,
-                List.of("可继续调整类型和关键词缩小范围。", "AI 不可用时不影响普通搜索和推荐。")
+                List.of("可继续调整类型和关键词缩小范围。", "普通搜索和推荐仍然可以正常使用。")
+        );
+    }
+
+    private MovieInsightVO fallbackMovieInsight(AiContextRepository.MovieBrief movie,
+                                                List<AiContextRepository.ReviewSnippet> reviews,
+                                                boolean available) {
+        List<String> taxonomy = new ArrayList<>();
+        taxonomy.addAll(movie.categories());
+        taxonomy.addAll(movie.tags());
+        List<String> themes = taxonomy.stream()
+                .filter(StringUtils::hasText)
+                .distinct()
+                .limit(4)
+                .map(name -> "从“" + name + "”观察影片的类型表达和情绪走向。")
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (themes.isEmpty()) {
+            themes.add("从人物选择、叙事节奏和情绪转折观察影片。");
+            themes.add("结合评分和简介判断影片的核心看点。");
+        }
+        List<String> reviewAngles = new ArrayList<>();
+        reviewAngles.add("选择一个具体镜头，说明它如何改变你对角色或主题的理解。");
+        reviewAngles.add("比较影片前后段的情绪变化，写清楚它带来的观感差异。");
+        if (!reviews.isEmpty()) {
+            reviewAngles.add("结合近期影评里的高频反馈，说明你赞同或不赞同的理由。");
+        }
+        return new MovieInsightVO(
+                available,
+                deepSeekClient.provider(),
+                deepSeekClient.model(),
+                available ? "智能生成返回内容不完整，已用电影资料和站内影评补齐解读。" : "智能生成响应较慢，已生成基于电影资料和站内影评的站内解读。",
+                themes,
+                reviewAngles,
+                List.of("先看人物关系和情绪转折，再判断影片是否符合你的观影预期。", "写影评时尽量用具体片段支撑观点。"),
+                "当前解读不主动展开关键结局；如果影评涉及反转或结尾，请发布时勾选剧透。"
         );
     }
 
@@ -227,7 +311,7 @@ public class AiServiceImpl implements AiService {
                 "MEDIUM",
                 reasons,
                 "人工复核",
-                available ? "AI 返回内容不完整，已回退为本地摘要。" : "AI 暂不可用，管理员仍可直接通过现有审核按钮处理。"
+                available ? "智能摘要返回内容不完整，已回退为本地摘要。" : "智能摘要响应较慢，管理员仍可直接通过现有审核按钮处理。"
         );
     }
 
@@ -257,6 +341,32 @@ public class AiServiceImpl implements AiService {
                 safe(request.getDurationPreference()),
                 safe(request.getAudience()),
                 candidates.stream().map(this::movieLine).collect(Collectors.joining("\n"))
+        );
+    }
+
+    private String movieInsightSystemPrompt() {
+        return """
+                你是电影社区的 AI 影片解读助手。只基于用户提供的电影资料和站内影评摘要分析，不编造剧情细节。
+                返回严格 JSON：summary:string, themes:string[], reviewAngles:string[], watchTips:string[], spoilerWarning:string。
+                中文输出，避免剧透关键结局。themes、reviewAngles、watchTips 每组 2 到 4 条，短而具体。
+                """;
+    }
+
+    private String movieInsightUserPrompt(AiContextRepository.MovieBrief movie,
+                                          List<AiContextRepository.ReviewSnippet> reviews,
+                                          MovieInsightRequest request) {
+        return """
+                解读重点：%s
+
+                电影资料：
+                %s
+
+                近期已发布影评：
+                %s
+                """.formatted(
+                safe(request.getFocus()),
+                movieLine(movie),
+                reviews.isEmpty() ? "暂无站内影评" : reviews.stream().map(this::reviewLine).collect(Collectors.joining("\n"))
         );
     }
 
@@ -300,6 +410,11 @@ public class AiServiceImpl implements AiService {
     private String movieLine(AiContextRepository.MovieBrief movie) {
         return "movieId=%s, title=%s, score=%s, duration=%s, taxonomy=%s, summary=%s"
                 .formatted(movie.id(), movie.title(), movie.score(), movie.durationMinutes(), taxonomy(movie), safe(movie.summary()));
+    }
+
+    private String reviewLine(AiContextRepository.ReviewSnippet review) {
+        return "reviewId=%s, rating=%s, spoiler=%s, content=%s"
+                .formatted(review.reviewId(), review.rating(), review.spoiler(), safe(review.content()));
     }
 
     private String taxonomy(AiContextRepository.MovieBrief movie) {

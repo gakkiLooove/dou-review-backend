@@ -50,10 +50,11 @@
                 <el-button text type="primary" @click="$router.push('/reviews/new')">继续写影评</el-button>
               </div>
               <div v-if="recentReviews.length" class="review-stack">
-                <RouterLink v-for="item in recentReviews" :key="item.reviewId" :to="`/reviews/${item.reviewId}`" class="review-row">
+                <RouterLink v-for="item in recentReviewRows" :key="item.reviewId" :to="`/reviews/${item.reviewId}`" class="review-row">
                   <div>
                     <strong>{{ item.title }}</strong>
                     <p>{{ item.movieTitle }} · ★ {{ item.rating }} · {{ item.status }}</p>
+                    <p class="review-metrics">点赞 {{ item.likeCount }} · 收藏 {{ item.favoriteCount }}</p>
                   </div>
                   <span>{{ item.createdAt.slice(0, 10) }}</span>
                 </RouterLink>
@@ -80,6 +81,30 @@
           </div>
         </el-tab-pane>
 
+        <el-tab-pane label="我的片单" name="movies">
+          <div class="collection-section">
+            <div class="panel-head">
+              <h2>我的片单</h2>
+              <span>{{ savedMovieRows.length }} 部电影</span>
+            </div>
+            <div v-if="savedMovieRows.length" class="saved-movie-list">
+              <article v-for="item in savedMovieRows" :key="item.id" class="saved-movie-card">
+                <RouterLink :to="`/movies/${item.id}`">
+                  <img :src="item.poster" :alt="item.title" />
+                  <div>
+                    <strong>{{ item.title }}</strong>
+                    <span>{{ formatSavedDate(item.savedAt) }} 加入</span>
+                  </div>
+                </RouterLink>
+                <button type="button" @click="removeSavedMovie(item.id)">移除</button>
+              </article>
+            </div>
+            <el-empty v-else description="还没有加入片单的电影">
+              <el-button type="primary" @click="$router.push('/movies')">去浏览电影</el-button>
+            </el-empty>
+          </div>
+        </el-tab-pane>
+
         <el-tab-pane label="收藏关注" name="collections">
           <div class="collection-grid">
             <article class="collection-card">
@@ -99,12 +124,18 @@
               <span>推荐片单</span>
             </article>
           </div>
+          <div class="collection-section">
+            <div class="panel-head">
+              <h2>收藏影评</h2>
+              <span>{{ favoriteRows.length }} 篇影评</span>
+            </div>
           <div class="favorite-list">
             <RouterLink v-for="item in favoriteRows" :key="item.reviewId" :to="`/reviews/${item.reviewId}`">
               <strong>{{ item.title }}</strong>
               <span>{{ item.createdAt.slice(0, 10) }}</span>
             </RouterLink>
-            <el-empty v-if="favoriteRows.length === 0" description="暂无本机收藏记录" />
+            <el-empty v-if="favoriteRows.length === 0" description="还没有收藏影评" />
+          </div>
           </div>
         </el-tab-pane>
 
@@ -125,15 +156,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { useRoute } from 'vue-router';
 import type { FormInstance, FormRules } from 'element-plus';
 import { ElMessage } from 'element-plus';
 import PageBackButton from '@/components/PageBackButton.vue';
 import { currentUserApi, updateProfileApi, type UserInfo } from '@/api/modules/auth';
 import { queryNotificationsApi, queryUnreadCountApi } from '@/api/modules/notification';
 import { queryRecommendationsApi } from '@/api/modules/recommendation';
-import type { NotificationVO, RecommendationVO } from '@/api/types';
+import { getReviewDetailApi } from '@/api/modules/review';
+import type { NotificationVO, RecommendationVO, ReviewDetailVO } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
 
 interface RecentReviewEntry {
@@ -154,20 +187,31 @@ interface LocalInteractionEntry {
   createdAt: string;
 }
 
+interface SavedMovieEntry {
+  id: number;
+  title: string;
+  poster: string;
+  savedAt: string;
+}
+
 const RECENT_REVIEWS_KEY = 'dou-review-user-recent-reviews';
 const INTERACTIONS_KEY = 'dou-review-user-interactions';
+const SAVED_MOVIES_KEY = 'dou-review-saved-movies';
 
+const route = useRoute();
 const authStore = useAuthStore();
 const user = ref<UserInfo | null>(authStore.userInfo);
 const loading = ref(false);
 const saving = ref(false);
 const editing = ref(false);
-const activeTab = ref('reviews');
+const activeTab = ref(profileTabFromQuery(route.query.tab));
 const unreadCount = ref(0);
 const notificationRows = ref<NotificationVO[]>([]);
 const recommendationRows = ref<RecommendationVO[]>([]);
 const recentReviews = ref<RecentReviewEntry[]>([]);
+const recentReviewDetails = ref<Record<number, ReviewDetailVO>>({});
 const interactionRows = ref<LocalInteractionEntry[]>([]);
+const savedMovieRows = ref<SavedMovieEntry[]>([]);
 const profileFormRef = ref<FormInstance>();
 const profileForm = ref({ nickname: authStore.userInfo?.nickname ?? '' });
 const profileRules: FormRules<typeof profileForm.value> = {
@@ -176,6 +220,20 @@ const profileRules: FormRules<typeof profileForm.value> = {
 
 const initials = computed(() => (user.value?.nickname || '梦').slice(0, 1));
 const favoriteRows = computed(() => interactionRows.value.filter((item) => item.action === 'favorite'));
+const recentReviewRows = computed(() => recentReviews.value.map((item) => {
+  const detail = recentReviewDetails.value[item.reviewId];
+  return {
+    reviewId: item.reviewId,
+    movieTitle: detail?.movieTitle || item.movieTitle,
+    title: item.title,
+    rating: detail?.rating ?? item.rating,
+    status: detail ? reviewStatusText(detail.status) : item.status,
+    createdAt: detail?.createdAt || item.createdAt,
+    likeCount: detail?.likeCount ?? 0,
+    favoriteCount: detail?.favoriteCount ?? 0,
+    commentCount: detail?.commentCount ?? 0
+  };
+}));
 const relationStats = computed(() => ({
   following: interactionRows.value.filter((item) => item.action === 'like').length,
   followers: Math.max(0, notificationRows.value.filter((item) => item.type === 'interaction').length)
@@ -184,7 +242,7 @@ const profileStats = computed(() => [
   { label: '用户编号', value: user.value?.userId ?? '-', caption: '账号主键' },
   { label: '角色码', value: user.value?.roleCode ?? '-', caption: roleText(user.value?.roleCode) },
   { label: '未读消息', value: unreadCount.value, caption: '通知中心' },
-  { label: '推荐片单', value: recommendationRows.value.length, caption: '个性化结果' }
+  { label: '我的片单', value: savedMovieRows.value.length, caption: '已加入电影' }
 ]);
 const securityRows = computed(() => [
   { name: '登录手机号', value: user.value?.mobile || '未绑定', status: user.value?.mobile ? '已绑定' : '待完善', ok: Boolean(user.value?.mobile) },
@@ -202,6 +260,12 @@ const roleText = (roleCode?: string) => ({
   ADMIN_SUPER: '超级管理员'
 }[roleCode || ''] ?? '访客');
 
+const reviewStatusText = (status: number) => {
+  if (status === 1) return '已发布';
+  if (status === 2) return '未通过';
+  return '待审核';
+};
+
 const readLocalRows = <T,>(key: string): T[] => {
   try {
     const raw = localStorage.getItem(key);
@@ -216,6 +280,43 @@ const readLocalRows = <T,>(key: string): T[] => {
 const loadLocalWorkspace = () => {
   recentReviews.value = readLocalRows<RecentReviewEntry>(RECENT_REVIEWS_KEY);
   interactionRows.value = readLocalRows<LocalInteractionEntry>(INTERACTIONS_KEY);
+  savedMovieRows.value = readLocalRows<SavedMovieEntry>(SAVED_MOVIES_KEY)
+    .filter((item) => item.id && item.title)
+    .slice(0, 12);
+};
+
+const removeSavedMovie = (movieId: number) => {
+  const next = savedMovieRows.value.filter((item) => item.id !== movieId);
+  savedMovieRows.value = next;
+  localStorage.setItem(SAVED_MOVIES_KEY, JSON.stringify(next));
+  ElMessage.success('已从我的片单移除');
+};
+
+const formatSavedDate = (value?: string) => {
+  if (!value) return '刚刚';
+  return value.slice(0, 10);
+};
+
+function profileTabFromQuery(value: unknown): string {
+  return value === 'movies' || value === 'collections' || value === 'security' ? value : 'reviews';
+}
+
+const loadRecentReviewDetails = async () => {
+  const rows = recentReviews.value;
+  if (!rows.length) {
+    recentReviewDetails.value = {};
+    return;
+  }
+  const results = await Promise.allSettled(rows.map((item) => getReviewDetailApi(item.reviewId)));
+  const details: Record<number, ReviewDetailVO> = {};
+  results.forEach((result) => {
+    if (result.status !== 'fulfilled') return;
+    const body = result.value.data;
+    if (body.code === 0 && body.data) {
+      details[body.data.reviewId] = body.data;
+    }
+  });
+  recentReviewDetails.value = details;
 };
 
 const refreshProfile = async (showToast = false) => {
@@ -239,6 +340,7 @@ const refreshProfile = async (showToast = false) => {
     if (recommendations.status === 'fulfilled' && recommendations.value.data.code === 0) {
       recommendationRows.value = recommendations.value.data.data ?? [];
     }
+    await loadRecentReviewDetails();
     if (showToast) {
       ElMessage.success('资料已刷新');
     }
@@ -273,6 +375,10 @@ const saveProfile = async () => {
 onMounted(() => {
   loadLocalWorkspace();
   void refreshProfile();
+});
+
+watch(() => route.query.tab, (value) => {
+  activeTab.value = profileTabFromQuery(value);
 });
 </script>
 
@@ -397,6 +503,7 @@ onMounted(() => {
 .review-stack,
 .notice-stack,
 .favorite-list,
+.saved-movie-list,
 .security-list {
   display: grid;
   gap: 12px;
@@ -404,6 +511,7 @@ onMounted(() => {
 
 .review-row,
 .favorite-list a,
+.saved-movie-card,
 .notice-stack button,
 .security-row {
   display: flex;
@@ -425,6 +533,75 @@ onMounted(() => {
   cursor: pointer;
 }
 
+.collection-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.collection-section .panel-head {
+  margin-bottom: 0;
+}
+
+.collection-section .panel-head h2 {
+  color: var(--dr-text);
+  font-size: 20px;
+}
+
+.collection-section .panel-head > span {
+  color: var(--dr-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.saved-movie-card {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.saved-movie-card a {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.saved-movie-card img {
+  width: 54px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #ece8df;
+}
+
+.saved-movie-card strong {
+  display: block;
+  overflow: hidden;
+  color: var(--dr-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-movie-card span {
+  display: block;
+  margin-top: 5px;
+  color: var(--dr-muted);
+  font-size: 13px;
+}
+
+.saved-movie-card button {
+  flex: 0 0 auto;
+  border: 1px solid var(--dr-line);
+  border-radius: 999px;
+  padding: 7px 10px;
+  color: var(--dr-text);
+  background: #fff;
+  cursor: pointer;
+  font-weight: 900;
+}
+
 .review-row strong,
 .favorite-list strong,
 .notice-stack strong,
@@ -439,11 +616,18 @@ onMounted(() => {
   color: rgba(248,251,255,0.64);
 }
 
-.review-row span,
+.review-row > span,
 .favorite-list span,
 .notice-stack span {
   flex: 0 0 auto;
   color: #fef3c7;
+}
+
+.review-row .review-metrics {
+  margin-top: 8px;
+  color: rgba(254,243,199,0.9);
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .collection-grid {

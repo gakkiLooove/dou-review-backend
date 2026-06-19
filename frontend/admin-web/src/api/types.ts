@@ -28,11 +28,23 @@ export interface UserAdminVO {
 export interface MovieListItemVO {
   id: number;
   title: string;
+  originalTitle: string | null;
+  originalLanguage: string | null;
   summary: string;
   releaseDate: string | null;
   durationMinutes: number | null;
   score: number;
   status: number;
+  posterPath: string | null;
+  posterUrl: string | null;
+  backdropPath: string | null;
+  backdropUrl: string | null;
+  sourceProvider: string | null;
+  sourceId: string | null;
+  sourceUrl: string | null;
+  sourceRank: number | null;
+  voteCount: number | null;
+  popularity: number | null;
   categories: string[];
   tags: string[];
 }
@@ -44,15 +56,38 @@ export interface MovieDetailVO extends MovieListItemVO {
 
 export interface MovieUpsertDTO {
   title: string;
+  originalTitle?: string | null;
+  originalLanguage?: string | null;
   summary?: string;
   releaseDate?: string | null;
   durationMinutes?: number | null;
   score?: number;
   status?: number;
+  posterPath?: string | null;
+  backdropPath?: string | null;
+  sourceProvider?: string | null;
+  sourceId?: string | null;
+  sourceUrl?: string | null;
+  sourceRank?: number | null;
+  voteCount?: number | null;
+  popularity?: number | null;
   categories: string[];
   tags: string[];
   directors: string[];
   actors: string[];
+}
+
+export interface MovieImportFailureVO {
+  sourceId: number | null;
+  title: string | null;
+  reason: string;
+}
+
+export interface MovieImportResultVO {
+  added: number;
+  updated: number;
+  skipped: number;
+  failures: MovieImportFailureVO[];
 }
 
 export interface ReviewListItemVO {

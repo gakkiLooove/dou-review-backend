@@ -3,6 +3,7 @@ import type {
   DashboardMetricsVO,
   AiUsageVO,
   MovieDetailVO,
+  MovieImportResultVO,
   MovieListItemVO,
   MovieUpsertDTO,
   ModerationSummaryVO,
@@ -37,6 +38,9 @@ export const updateMovieApi = (movieId: number, payload: MovieUpsertDTO) =>
 
 export const updateMovieStatusApi = (movieId: number, status: number) =>
   http.put<Result<null>>(`/admin/movies/${movieId}/status`, { status });
+
+export const importTmdbTopRatedApi = (payload: { limit: 100 | 250; language: string }) =>
+  http.post<Result<MovieImportResultVO>>('/admin/movies/import/tmdb/top-rated', payload, { timeout: 120000 });
 
 export const queryAdminReviewsApi = (params: Record<string, unknown> = {}) =>
   http.get<Result<PageVO<ReviewListItemVO>>>('/admin/reviews', { params });

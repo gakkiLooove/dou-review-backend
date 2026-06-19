@@ -17,3 +17,13 @@ dist/
 
 # Runtime
 logs/
+
+# Local thesis/defense artifacts
+outputs/
+docs/thesis/
+docs/thesis-draft.md
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.pdf

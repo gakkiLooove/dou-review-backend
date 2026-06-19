@@ -7,6 +7,7 @@ import com.doureview.common.cache.CacheKeys;
 import com.doureview.common.cache.CacheService;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
+import com.doureview.config.TmdbProperties;
 import com.doureview.events.DomainEvent;
 import com.doureview.events.DomainEventPublisher;
 import com.doureview.events.DomainEventTypes;
@@ -62,6 +63,7 @@ public class MovieServiceImpl implements MovieService {
     private final MoviePersonRelMapper moviePersonRelMapper;
     private final CacheService cacheService;
     private final DomainEventPublisher domainEventPublisher;
+    private final TmdbProperties tmdbProperties;
 
     public MovieServiceImpl(MovieMapper movieMapper,
                             MovieCategoryMapper movieCategoryMapper,
@@ -71,7 +73,8 @@ public class MovieServiceImpl implements MovieService {
                             PersonMapper personMapper,
                             MoviePersonRelMapper moviePersonRelMapper,
                             CacheService cacheService,
-                            DomainEventPublisher domainEventPublisher) {
+                            DomainEventPublisher domainEventPublisher,
+                            TmdbProperties tmdbProperties) {
         this.movieMapper = movieMapper;
         this.movieCategoryMapper = movieCategoryMapper;
         this.movieCategoryRelMapper = movieCategoryRelMapper;
@@ -81,6 +84,7 @@ public class MovieServiceImpl implements MovieService {
         this.moviePersonRelMapper = moviePersonRelMapper;
         this.cacheService = cacheService;
         this.domainEventPublisher = domainEventPublisher;
+        this.tmdbProperties = tmdbProperties;
     }
 
     @Override
@@ -119,11 +123,23 @@ public class MovieServiceImpl implements MovieService {
                 .map(movie -> new MovieListItemVO(
                         movie.getId(),
                         movie.getTitle(),
+                        movie.getOriginalTitle(),
+                        movie.getOriginalLanguage(),
                         movie.getSummary(),
                         movie.getReleaseDate(),
                         movie.getDurationMinutes(),
                         movie.getScore(),
                         movie.getStatus(),
+                        movie.getPosterPath(),
+                        tmdbProperties.posterUrl(movie.getPosterPath()),
+                        movie.getBackdropPath(),
+                        tmdbProperties.backdropUrl(movie.getBackdropPath()),
+                        movie.getSourceProvider(),
+                        movie.getSourceId(),
+                        movie.getSourceUrl(),
+                        movie.getSourceRank(),
+                        movie.getVoteCount(),
+                        movie.getPopularity(),
                         categoryMap.getOrDefault(movie.getId(), List.of()),
                         tagMap.getOrDefault(movie.getId(), List.of())
                 ))
@@ -186,11 +202,23 @@ public class MovieServiceImpl implements MovieService {
         return new MovieDetailVO(
                 movieId,
                 movie.getTitle(),
+                movie.getOriginalTitle(),
+                movie.getOriginalLanguage(),
                 movie.getSummary(),
                 movie.getReleaseDate(),
                 movie.getDurationMinutes(),
                 movie.getScore(),
                 movie.getStatus(),
+                movie.getPosterPath(),
+                tmdbProperties.posterUrl(movie.getPosterPath()),
+                movie.getBackdropPath(),
+                tmdbProperties.backdropUrl(movie.getBackdropPath()),
+                movie.getSourceProvider(),
+                movie.getSourceId(),
+                movie.getSourceUrl(),
+                movie.getSourceRank(),
+                movie.getVoteCount(),
+                movie.getPopularity(),
                 queryCategoryNames(List.of(movieId)).getOrDefault(movieId, List.of()),
                 queryTagNames(List.of(movieId)).getOrDefault(movieId, List.of()),
                 queryPersonNames(List.of(movieId), REL_DIRECTOR).getOrDefault(movieId, List.of()),
@@ -210,11 +238,25 @@ public class MovieServiceImpl implements MovieService {
 
     private void fillMovie(Movie movie, MovieUpsertDTO dto) {
         movie.setTitle(dto.getTitle().trim());
+        movie.setOriginalTitle(trimToNull(dto.getOriginalTitle()));
+        movie.setOriginalLanguage(trimToNull(dto.getOriginalLanguage()));
         movie.setSummary(dto.getSummary());
+        movie.setPosterPath(trimToNull(dto.getPosterPath()));
+        movie.setBackdropPath(trimToNull(dto.getBackdropPath()));
         movie.setReleaseDate(dto.getReleaseDate());
         movie.setDurationMinutes(dto.getDurationMinutes());
         movie.setScore(dto.getScore() == null ? 0.0 : dto.getScore());
+        movie.setVoteCount(dto.getVoteCount() == null ? 0L : dto.getVoteCount());
+        movie.setPopularity(dto.getPopularity() == null ? 0.0 : dto.getPopularity());
+        movie.setSourceProvider(trimToNull(dto.getSourceProvider()));
+        movie.setSourceId(trimToNull(dto.getSourceId()));
+        movie.setSourceUrl(trimToNull(dto.getSourceUrl()));
+        movie.setSourceRank(dto.getSourceRank());
         movie.setStatus(dto.getStatus() == null ? MOVIE_STATUS_PUBLISHED : dto.getStatus());
+    }
+
+    private String trimToNull(String value) {
+        return hasText(value) ? value.trim() : null;
     }
 
     private void syncRelations(Long movieId, MovieUpsertDTO dto) {
@@ -419,14 +461,30 @@ public class MovieServiceImpl implements MovieService {
 
     private void applyMovieSort(LambdaQueryWrapper<Movie> wrapper, String sortBy) {
         if ("score".equals(sortBy)) {
-            wrapper.orderByDesc(Movie::getScore).orderByDesc(Movie::getId);
+            wrapper.orderByDesc(Movie::getScore)
+                    .orderByDesc(Movie::getSourceProvider)
+                    .orderByAsc(Movie::getSourceRank)
+                    .orderByDesc(Movie::getId);
+            return;
+        }
+        if ("popularity".equals(sortBy)) {
+            wrapper.orderByDesc(Movie::getPopularity)
+                    .orderByDesc(Movie::getSourceProvider)
+                    .orderByAsc(Movie::getSourceRank)
+                    .orderByDesc(Movie::getId);
             return;
         }
         if ("releaseDate".equals(sortBy)) {
-            wrapper.orderByDesc(Movie::getReleaseDate).orderByDesc(Movie::getId);
+            wrapper.orderByDesc(Movie::getReleaseDate)
+                    .orderByDesc(Movie::getSourceProvider)
+                    .orderByAsc(Movie::getSourceRank)
+                    .orderByDesc(Movie::getId);
             return;
         }
-        wrapper.orderByDesc(Movie::getCreatedAt).orderByDesc(Movie::getId);
+        wrapper.orderByDesc(Movie::getSourceProvider)
+                .orderByAsc(Movie::getSourceRank)
+                .orderByDesc(Movie::getCreatedAt)
+                .orderByDesc(Movie::getId);
     }
 
     private List<String> normalized(List<String> source) {

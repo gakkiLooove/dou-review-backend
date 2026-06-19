@@ -1,4 +1,4 @@
-const USER_BASE_URL = (import.meta.env.VITE_USER_BASE_URL || 'http://127.0.0.1:5173').replace(/\/$/, '');
+const USER_BASE_URL = (import.meta.env.VITE_USER_BASE_URL || 'http://localhost:5173').replace(/\/$/, '');
 const LOGIN_PATH = '/login';
 
 function adminOrigin(): string {

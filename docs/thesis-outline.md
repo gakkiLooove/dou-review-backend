@@ -1,59 +1,85 @@
-# Thesis Outline
+# 论文提纲
 
-## 1. Introduction
-- Research background and motivation.
-- Problem statement and project goals.
+## 1. 绪论
+- 研究背景与意义。
+- 影评平台的业务价值和现实需求。
+- 基于微服务架构建设内容交互平台的必要性。
+- 本项目的研究内容和实现目标。
 
-## 2. Requirement Analysis
-- Business process and user role analysis.
-- Functional and non-functional requirements.
+## 2. 需求分析
+- 用户角色分析：游客、注册用户、后台管理员。
+- 用户端功能需求：电影浏览、影评、互动、搜索、推荐和 AI 辅助。
+- 管理端功能需求：用户、内容、审核、举报、权限、日志和统计。
+- 非功能需求：安全性、可维护性、可扩展性、性能和可演示性。
 
-## 3. System Design
-- Overall architecture.
-- Domain module boundaries.
-- Permission model and security design.
-- Spring Cloud evolution design:
-  - Gateway as the unified entrance for `/api/v1/**`.
-  - Nacos service discovery and configuration center.
-  - Auth, content, review, interaction, search, recommend, admin, and AI services as the distributed runtime boundary.
-  - Monolith fallback removal and explicit Gateway routing for every `/api/v1/**` API.
-- AI feature design:
-  - DeepSeek server-side integration.
-  - AI fallback responses when the provider is unavailable.
-  - AI interaction log design for demo evidence and troubleshooting.
+## 3. 系统设计
+- 总体架构设计：前后端分离 + Spring Cloud 微服务。
+- Gateway 统一入口设计。
+- Nacos 服务发现设计。
+- 业务服务划分：
+  - 认证服务。
+  - 内容服务。
+  - 影评服务。
+  - 互动服务。
+  - 搜索服务。
+  - 推荐服务。
+  - 后台服务。
+  - AI 服务。
+- 单体归档和微服务演进设计：
+  - 早期单体作为历史对照。
+  - 当前运行链路移除单体回退路由。
+  - 所有 `/api/v1/**` 由 Gateway 显式路由。
+- 真实电影数据设计：
+  - TMDb Top Rated 导入。
+  - 外部来源字段和幂等更新。
+  - 海报和背景图 CDN 展示。
+  - 前端数据来源归因。
 
-## 4. Database and Interface Design
-- Core table design rationale.
-- API contract and data exchange model.
+## 4. 数据库与接口设计
+- 用户与权限表设计。
+- 电影、分类、标签、演职员和来源字段设计。
+- 影评、评论、点赞、收藏和关注表设计。
+- 举报、审核、处罚和通知表设计。
+- 搜索、推荐、日志和 AI 调用记录设计。
+- REST 接口统一响应和错误码设计。
+- Gateway 路由和服务间数据流设计。
 
-## 5. Implementation
-- Frontend implementation highlights.
-  - User center integrates profile, submitted review history, favorite records, notifications, recommendation count, and account status.
-  - Search page integrates mixed search, local search history, suggestion chips, and AI movie advice.
-  - Review editor integrates AI outline, title, polish, and risk-check assistance.
-  - Admin config center integrates sensitive words, search reindexing, system switches, and recommendation weights.
-- Backend layered design and domain implementation.
-- Search/recommendation/cache/MQ integration.
-- Distributed upgrade implementation:
-  - `dou-review-common` extracts unified result, exception, JWT, cache key, user context, and domain event models.
-  - `dou-review-gateway` validates JWT, injects user context headers, and routes requests without monolith fallback.
-  - Cloud services preserve existing API paths for frontend compatibility.
-  - `dou-review-ai-service` calls DeepSeek through an OpenAI-compatible API and records summarized AI usage.
+## 5. 系统实现
+- 用户端实现：
+  - 首页、电影库、电影详情、影评、搜索、消息和个人中心。
+  - 真实海报展示和 TMDb 来源页。
+  - AI 选片和 AI 影评助手。
+- 管理端实现：
+  - 仪表盘、内容管理、TMDb 导入、影评审核、举报治理、权限中心和日志审计。
+  - AI 摘要和 AI 用量统计。
+- 后端实现：
+  - Gateway 鉴权和路由。
+  - 各业务微服务分层实现。
+  - RabbitMQ 领域事件。
+  - Redis 缓存和幂等。
+  - Elasticsearch 索引和查询。
+  - DeepSeek 服务端调用和降级响应。
 
-## 6. Testing and Evaluation
-- Functional tests.
-- Permission and consistency tests.
-- Automated build gates: backend Maven tests, user-web production build, admin-web production build.
-- Performance baseline.
-- Distributed evidence:
-  - Nacos service list.
-  - Gateway route configuration and request logs.
-  - Gateway login/movie-list/auth-me/search/recommendation/admin/AI smoke tests.
-  - RabbitMQ event, Redis key, Elasticsearch index, and AI interaction log screenshots.
+## 6. 测试与评价
+- 功能测试：用户端主流程和管理端主流程。
+- 权限测试：不同管理员角色访问边界。
+- 数据一致性测试：影评审核、举报处理、搜索索引和推荐反馈。
+- 构建测试：
+  - `mvn -f backend/dou-review-cloud/pom.xml test`
+  - `cd frontend/user-web && npm run build`
+  - `cd frontend/admin-web && npm run build`
+- 演示证据：
+  - Nacos 服务列表。
+  - Gateway 路由和未知接口 `404`。
+  - RabbitMQ、Redis、Elasticsearch 截图。
+  - TMDb 导入、真实海报和数据来源截图。
+  - AI 成功调用或降级响应截图。
 
-## 7. Conclusion and Future Work
-- Project summary.
-- Microservice evolution path:
-  - replace shared database access with service-owned schemas.
-  - add OpenFeign calls and distributed tracing.
-- Recommendation and AI enhancement direction.
+## 7. 总结与展望
+- 总结系统功能和微服务架构实现成果。
+- 说明从单体到微服务的演进收益。
+- 后续可扩展方向：
+  - 按服务拆分独立数据库。
+  - 增加链路追踪和统一监控。
+  - 增强推荐模型。
+  - 丰富内容资源和自有图片上传能力。

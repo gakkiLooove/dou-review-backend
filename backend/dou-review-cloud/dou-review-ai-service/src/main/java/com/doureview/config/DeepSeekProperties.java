@@ -8,8 +8,8 @@ public class DeepSeekProperties {
     private boolean enabled = true;
     private String apiKey;
     private String baseUrl = "https://api.deepseek.com";
-    private String model = "deepseek-v4-pro";
-    private int timeoutSeconds = 30;
+    private String model = "deepseek-v4-flash";
+    private int timeoutSeconds = 12;
 
     public boolean isEnabled() {
         return enabled;

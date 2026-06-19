@@ -1,67 +1,73 @@
-# Requirements
+# 需求说明
 
-## 1. Project Positioning
-- Graduation project rebuilt from scratch.
-- Theme based on dou-review, with no legacy code reuse.
-- Frontend-backend separated "movie review and content interaction platform".
-- Current runtime target is the Spring Cloud distributed version under `backend/dou-review-cloud`.
-- The monolith under `backend/dou-review-server` is retained as a historical comparison and fallback reference baseline.
+## 1. 项目定位
+- 本项目是从零重新生成的毕业设计项目，不复用旧代码。
+- 项目主题基于 dou-review，目标是建设前后端分离的影评与内容交互平台。
+- 当前运行目标是 Spring Cloud 微服务版本，后端代码位于 `backend/dou-review-cloud`。
+- `backend/legacy/dou-review-server` 是早期单体后端归档，仅用于论文中说明架构演进过程。
 
-## 2. Product Goals
-- Provide complete user-side movie browsing, reviewing, and interaction flow.
-- Provide admin-side governance capabilities: users, content, moderation, permissions, logs, analytics.
-- Support search, recommendation, cache acceleration, and event-driven async processing.
-- Support DeepSeek-powered AI movie advice, review writing assistance, and admin moderation summaries.
-- Deliver architecture and documentation quality suitable for demo and thesis writing.
+## 2. 产品目标
+- 提供完整的电影浏览、影评发布、互动、搜索和推荐流程。
+- 提供后台治理能力，包括用户、内容、审核、权限、日志和数据统计。
+- 支持 Redis 缓存、RabbitMQ 异步事件、Elasticsearch 搜索和 Nacos 服务发现。
+- 支持从 TMDb Top Rated 导入真实电影数据，包括榜单排名、海报、背景图和来源链接。
+- 支持 DeepSeek 驱动的 AI 选片、影评助手和后台审核摘要。
+- 输出适合毕业设计答辩和论文撰写的系统、代码和文档。
 
-## 3. User Roles
-- Visitor: browse public content and search.
-- Registered User: review, comment, like, favorite, follow, report, receive notifications.
-- Admin Roles:
-  - ADMIN_SUPER
-  - ADMIN_CONTENT
-  - ADMIN_REVIEW
-  - ADMIN_USER
-  - ADMIN_AUDIT
+## 3. 用户角色
+- 游客：浏览公开电影内容和搜索结果。
+- 注册用户：发布影评、评论、点赞、收藏、关注、举报和接收通知。
+- 后台管理员：
+  - `ADMIN_SUPER`
+  - `ADMIN_CONTENT`
+  - `ADMIN_REVIEW`
+  - `ADMIN_USER`
+  - `ADMIN_AUDIT`
 
-## 4. Functional Requirements
+## 4. 功能需求
 
-### 4.1 User-Web
-- Authentication: register, login, SMS verification code login/register, refresh token, logout.
-- Home: recommendation flow, hot ranking, category entry, system announcements.
-- Movie list: filter by category/tag/year, sort, paginate.
-- Movie detail: base info, score distribution, short/long reviews, related movies.
-- Review editor: rating, content editing, spoiler flag, draft save, publish.
-- Review detail: read, like, favorite, comment/reply, report.
-- Search: movie/review mixed search, suggestions, search history.
-- AI: movie advice based on mood, genre, keywords, viewing duration, and audience context.
-- AI review assistant: outline generation, title suggestions, expression polishing, and spoiler/sensitive-risk tips.
-- Message center: interaction and system notifications, unread count management.
-- Profile: user info, nickname update, own reviews, favorites, follow/fans, security settings.
+### 4.1 用户端
+- 认证：注册、密码登录、短信验证码登录、Token 刷新和退出登录。
+- 首页：电影推荐、热门电影、新鲜影评和 AI 选片入口。
+- 电影库：按分类、标签、年份、评分浏览和分页。
+- 电影详情：基础资料、真实海报、来源链接、评分分布、影评列表和相似推荐。
+- 影评：发布影评、查看详情、评论、点赞、收藏和举报。
+- 搜索：电影和影评混合搜索、搜索历史、热门关键词和推荐标签。
+- AI：按心情、类型、关键词、时长和观看对象生成选片建议。
+- 消息中心：通知列表、未读数量和已读管理。
+- 个人中心：资料维护、我的影评、收藏、关注和账号状态。
 
-### 4.2 Admin-Web
-- Dashboard: key metrics, trends, pending moderation tasks.
-- User management: query, status control, role assignment, penalty records.
-- Content management: movie CRUD, categories/tags, publish state.
-- Review management: review moderation, violation handling, featured reviews.
-- Report center: report queue, evidence, decision flow.
-- Permission center: role/menu/button/api/data scope management.
-- Config center: sensitive words, system switches, recommendation weights.
-- Audit logs: login logs, operation logs, exception logs.
-- AI governance: moderation summary, risk level, suggested action, usage metrics.
+### 4.2 管理端
+- 仪表盘：核心指标、趋势图和待处理事项。
+- 用户管理：查询用户、状态控制和角色信息展示。
+- 内容管理：电影 CRUD、上下架、分类标签、演职员维护和 TMDb Top 100/250 导入。
+- 影评管理：影评审核、驳回原因和 AI 摘要辅助。
+- 举报中心：举报列表、证据查看、处理决策和处罚联动。
+- 权限中心：角色、权限和数据范围维护。
+- 配置中心：敏感词、搜索索引重建和系统配置展示。
+- 日志审计：操作日志和系统行为追踪。
+- AI 治理：审核摘要、风险等级和调用统计。
 
-### 4.3 Backend Domains
-- auth, user, content, review, interaction, recommendation, search, notification, moderation, admin, analytics, ai.
+### 4.3 后端领域
+- `auth`：认证和用户资料。
+- `content`：电影资料、分类标签、演职员和 TMDb 导入。
+- `review`：影评、评论和审核。
+- `interaction`：点赞、收藏、关注、举报和通知。
+- `search`：搜索索引和查询。
+- `recommendation`：推荐结果和反馈。
+- `admin`：后台治理、权限、日志和统计。
+- `ai`：AI 调用、降级响应和用量记录。
 
-## 5. Non-Functional Requirements
-- Security: JWT + Spring Security, unified auth checks, role + data scope.
-- Consistency: MySQL as source of truth, ES async eventual consistency.
-- Performance: Redis hot data cache, idempotent MQ consumption.
-- Maintainability: strict layering, DTO/VO conventions, unified Result and exception handling.
-- Observability: operation logs, traceId, business metrics endpoints.
-- AI safety: API keys are server-side environment variables only, and AI logs store summarized input/output rather than full sensitive text.
+## 5. 非功能需求
+- 安全：JWT + Spring Security，统一鉴权，按角色控制后台访问。
+- 一致性：MySQL 作为核心数据源，Elasticsearch 和 Redis 作为异步读模型。
+- 性能：热点数据使用 Redis 缓存，搜索使用 Elasticsearch，事件消费具备幂等能力。
+- 可维护性：严格分层，统一 DTO、VO、Result 和异常处理。
+- 可演示性：提供可复现的启动、导入、搜索、推荐、AI 和后台治理流程。
+- 数据合规：电影数据通过官方 API 导入，保留来源标识和前端归因，不抓取网页。
 
-## 6. Out of Scope (Current Stage)
-- No full per-service database schema split yet; the current Cloud services still share `dou_review`.
-- No email provider integration.
-- No online learning recommendation model.
+## 6. 当前不做
+- 暂不拆分为每个服务独立数据库，当前 Cloud 服务共享 `dou_review`。
+- 暂不为第三方电影海报引入 MinIO，海报通过 TMDb 图片 CDN 展示。
+- 暂不接入邮件服务。
+- 暂不实现在线学习推荐模型。

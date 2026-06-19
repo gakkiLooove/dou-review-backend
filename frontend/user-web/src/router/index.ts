@@ -14,14 +14,28 @@ const routes: RouteRecordRaw[] = [
       { path: 'reviews/:id', name: 'review-detail', component: () => import('@/views/review/ReviewDetailView.vue') },
       { path: 'search', name: 'search', component: () => import('@/views/search/SearchView.vue') },
       { path: 'messages', name: 'message-center', component: () => import('@/views/message/MessageCenterView.vue') },
-      { path: 'profile', name: 'profile', component: () => import('@/views/profile/ProfileView.vue') }
+      { path: 'profile', name: 'profile', component: () => import('@/views/profile/ProfileView.vue') },
+      { path: 'about', name: 'about', component: () => import('@/views/about/AboutView.vue') }
     ]
   }
 ];
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition;
+    }
+    if (to.hash) {
+      return {
+        el: to.hash,
+        top: 88,
+        behavior: 'smooth'
+      };
+    }
+    return { top: 0, left: 0 };
+  }
 });
 
 export default router;

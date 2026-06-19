@@ -1,81 +1,49 @@
-# Development Plan
+# 开发计划
 
-## Phase A: Foundation
-- Scaffold frontend dual apps and backend monolith.
-- Establish coding conventions, unified response/error model, and docs baseline.
+## 阶段 A：基础工程
+- 搭建用户端、管理端和后端基础工程。
+- 建立统一响应、统一异常、DTO/VO 和基础文档。
+- 当前状态：已完成。
 
-## Phase B: Auth and Admin Foundation
-- JWT auth flow.
-- Mobile SMS verification code login/register.
-- RBAC + data scope.
-- Admin permission center and audit logs.
-- Current progress: role-code authorization, `/auth/me`, mobile/password login, SMS code login/register, profile nickname update, admin user list/status, dashboard metrics, operation log query are implemented.
+## 阶段 B：认证与后台基础
+- 实现 JWT 登录、注册、短信验证码和 Token 刷新。
+- 实现后台 RBAC、用户管理、权限中心和操作日志。
+- 当前状态：已完成，并已迁移到 Cloud 服务。
 
-## Phase C: Content and Browse
-- Movie metadata management.
-- User-side movie list and detail flows.
-- Current progress: movie CRUD, publish/offline status, category/tag/person relations, user/admin paging and detail APIs are implemented.
+## 阶段 C：内容与浏览
+- 实现电影资料、分类、标签、演职员、上下架和用户端浏览。
+- 实现 TMDb Top Rated 导入、来源字段和真实海报展示。
+- 当前状态：已完成，当前实现位于 `dou-review-content-service`。
 
-## Phase D: Review and Interaction
-- Review draft/publish.
-- Like/favorite/follow/comment/report full flow.
-- Current progress: review publish/detail/movie review list/admin review list/moderation, comment, like, favorite and follow APIs are implemented.
+## 阶段 D：影评与互动
+- 实现影评发布、详情、评论、点赞、收藏、关注和举报。
+- 当前状态：已完成，相关能力分别位于 `dou-review-review-service` 和 `dou-review-interaction-service`。
 
-## Phase E: Moderation and Notification
-- Sensitive word check.
-- Moderation tasks and penalty flow.
-- Site notifications and unread management.
-- Current progress: sensitive word query/check, report queue, report decision, penalty creation, notification list/unread/read APIs are implemented.
+## 阶段 E：审核与通知
+- 实现敏感词、举报处理、处罚联动和通知中心。
+- 当前状态：已完成。
 
-## Phase F: Search and Recommendation
-- ES indexing/query.
-- Rule + collaborative recommendation.
-- Feedback loop.
-- Current progress: Elasticsearch-first search with MySQL fallback, RabbitMQ-driven index sync, Redis-cached recommendations, and behavior feedback are implemented.
+## 阶段 F：搜索与推荐
+- 实现 Elasticsearch 搜索、MySQL 降级查询、RabbitMQ 事件同步和 Redis 推荐缓存。
+- 当前状态：已完成。
 
-## Phase G: Analytics and Demo Polish
-- Dashboard metrics and trends.
-- Performance optimization and observability polish.
-- Current progress: dashboard metrics, notification unread counts, movie details, review details, SMS codes and recommendation lists use Redis cache with fallback.
+## 阶段 G：AI 与演示增强
+- 实现 AI 选片、影评助手、审核摘要和 AI 用量统计。
+- 当前状态：已完成，AI 能力位于 `dou-review-ai-service`。
 
-## Phase H: Integration and Delivery
-- End-to-end integration testing.
-- Deployment scripts and thesis evidence artifacts.
-- Current progress: backend test gate is stable with Mockito subclass mock maker, both frontend production builds pass, and demo-facing profile/search/config-center closure is implemented.
+## 阶段 H：Spring Cloud 微服务化
+- 建立 `dou-review-cloud` 父工程和公共模块。
+- 拆分 Gateway、认证、内容、影评、互动、搜索、推荐、后台和 AI 服务。
+- 移除 Gateway 单体回退路由，所有 `/api/v1/**` 必须显式路由到 Cloud 服务。
+- 当前状态：已完成，微服务版是当前运行目标。
 
-## Phase I: Spring Cloud Distributed Upgrade
-- Goal: evolve the completed monolith into a Spring Cloud distributed graduation-design version while keeping the existing frontend and demo flows available.
-- Strategy: keep `backend/dou-review-server` as a historical comparison project and use `backend/dou-review-cloud` as the distributed runtime target.
-- Stage 1 scope:
-  - Create Cloud parent project with Spring Boot `3.5.0`, Spring Cloud `2025.0.0`, and Spring Cloud Alibaba `2025.0.0.0`.
-  - Add `dou-review-common`, `dou-review-gateway`, `dou-review-auth-service`, and `dou-review-content-service`.
-  - Route login/register/SMS/auth profile APIs to auth-service.
-  - Route movie list/detail/admin movie APIs to content-service.
-  - Early migration stages temporarily routed unmigrated `/api/v1/**` APIs to the monolith fallback on `8090`.
-  - Register Gateway/auth/content in Nacos and keep shared `dou_review` database access for the first migration stage.
-- Stage 2 progress:
-  - Added `dou-review-review-service` on port `8083` and migrated review publish/detail, movie review list, comments, and admin review moderation routes.
-  - Added `dou-review-interaction-service` on port `8084` and migrated like, favorite, follow, and user report submission routes.
-  - Gateway routed review and interaction APIs to Cloud services while later stages completed search, recommendation, admin governance, and notification migration.
-  - Nacos service discovery now includes Gateway, auth-service, content-service, review-service, and interaction-service.
-- Stage 3 progress:
-  - Added `dou-review-search-service` on port `8085` and migrated user search plus admin Elasticsearch index rebuild.
-  - Added `dou-review-recommend-service` on port `8086` and migrated recommendation query plus recommendation feedback consumption.
-  - Search and recommendation now consume independent RabbitMQ queues, `dou-review.search.events` and `dou-review.recommend.events`, with consumer-scoped Redis idempotency.
-  - Nacos service discovery now includes seven Cloud services.
-- Stage 4 progress:
-  - Added `dou-review-admin-service` on port `8087` and migrated dashboard metrics, admin user management, permissions, logs, reports, sensitive-word config query, and analytics overview.
-  - Report decisions now call review-service through OpenFeign for review rejection and publish `REPORT_DECIDED` events for downstream search synchronization.
-  - Nacos service discovery now includes eight Cloud services.
-- Stage 5 progress:
-  - Migrated user notification list, unread count, and mark-read APIs into `dou-review-interaction-service`.
-  - Removed the broad Gateway monolith fallback route; all frontend `/api/v1/**` calls must now be explicitly routed to Cloud services.
-  - The monolith is retained for code comparison and rollback reference, not as a required runtime process.
-- Stage 6 progress:
-  - Added `dou-review-ai-service` on port `8088` with DeepSeek OpenAI-compatible Chat Completions integration.
-  - Added user AI movie advice and review writing assistance, plus admin moderation summaries and AI usage metrics.
-  - AI calls are server-side only, use `DEEPSEEK_API_KEY` from environment variables, and return structured fallback responses when the provider is unavailable.
-  - User-web and admin-web were reorganized around a restrained, high-contrast product interface with real AI entry points in home, search, movie detail, review editor, dashboard, review moderation, and report governance.
-  - Nacos service discovery now includes nine Cloud services.
-- Next stages:
-  - Run a full browser demo pass through Gateway with a configured DeepSeek key and capture final screenshots for the project defense.
+## 阶段 I：单体归档
+- 将早期单体后端移动到 `backend/legacy/dou-review-server`。
+- 单体只作为论文架构演进对照，不承接新功能。
+- 当前状态：已归档。
+
+## 后续工作
+- 完成全链路浏览器演示。
+- 使用配置好的 `TMDB_READ_ACCESS_TOKEN` 导入真实电影数据。
+- 使用配置好的 `DEEPSEEK_API_KEY` 捕获 AI 成功调用证据。
+- 补充论文截图：Nacos、Gateway、RabbitMQ、Redis、Elasticsearch、TMDb 导入、AI 日志和后台治理。

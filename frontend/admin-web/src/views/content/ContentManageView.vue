@@ -12,16 +12,26 @@
           <el-option label="已上架" :value="1" />
           <el-option label="已下架" :value="0" />
         </el-select>
+        <el-select v-model="importLimit" style="width: 116px">
+          <el-option label="Top 100" :value="100" />
+          <el-option label="Top 250" :value="250" />
+        </el-select>
+        <el-button :loading="importing" @click="importTmdbTopRated">导入 TMDb</el-button>
         <el-button type="primary" @click="openCreate">新增电影</el-button>
       </div>
     </div>
 
     <section v-loading="loading" class="content-grid">
       <article v-for="movie in movies" :key="movie.id" class="movie-admin-card admin-card">
-        <img :src="posterForMovie(movie.id)" :alt="movie.title" />
+        <img :src="posterForMovie(movie)" :alt="movie.title" />
         <div>
           <div class="topline">
-            <el-tag :type="movie.status === 1 ? 'success' : 'info'">{{ movie.status === 1 ? '已上架' : '已下架' }}</el-tag>
+            <div class="tag-row">
+              <el-tag :type="movie.status === 1 ? 'success' : 'info'">{{ movie.status === 1 ? '已上架' : '已下架' }}</el-tag>
+              <el-tag v-if="movie.sourceProvider" type="warning" effect="plain">
+                {{ movie.sourceProvider }}{{ movie.sourceRank ? ` #${movie.sourceRank}` : '' }}
+              </el-tag>
+            </div>
             <strong>{{ movie.score?.toFixed(1) ?? '0.0' }}</strong>
           </div>
           <h2>{{ movie.title }}</h2>
@@ -58,6 +68,20 @@
           <el-input v-model="form.summary" type="textarea" :rows="4" placeholder="请输入电影简介" />
         </el-form-item>
         <div class="form-grid">
+          <el-form-item label="原始片名">
+            <el-input v-model="form.originalTitle" placeholder="外文原名或原始标题" />
+          </el-form-item>
+          <el-form-item label="原始语言">
+            <el-input v-model="form.originalLanguage" maxlength="16" placeholder="例如 en / ja / zh" />
+          </el-form-item>
+        </div>
+        <el-form-item label="海报路径">
+          <el-input v-model="form.posterPath" placeholder="/poster.jpg 或完整图片 URL" />
+        </el-form-item>
+        <el-form-item label="背景图路径">
+          <el-input v-model="form.backdropPath" placeholder="/backdrop.jpg 或完整图片 URL" />
+        </el-form-item>
+        <div class="form-grid">
           <el-form-item label="上映日期">
             <el-date-picker v-model="form.releaseDate" value-format="YYYY-MM-DD" type="date" placeholder="选择日期" />
           </el-form-item>
@@ -74,6 +98,23 @@
             </el-select>
           </el-form-item>
         </div>
+        <div class="form-grid">
+          <el-form-item label="来源平台">
+            <el-input v-model="form.sourceProvider" placeholder="例如 TMDB" />
+          </el-form-item>
+          <el-form-item label="来源 ID">
+            <el-input v-model="form.sourceId" placeholder="TMDb movie id" />
+          </el-form-item>
+          <el-form-item label="来源排名">
+            <el-input-number v-model="form.sourceRank" :min="1" :max="10000" />
+          </el-form-item>
+          <el-form-item label="评分人数">
+            <el-input-number v-model="form.voteCount" :min="0" />
+          </el-form-item>
+        </div>
+        <el-form-item label="来源链接">
+          <el-input v-model="form.sourceUrl" placeholder="https://www.themoviedb.org/movie/..." />
+        </el-form-item>
         <el-form-item label="分类（用逗号分隔）">
           <el-input v-model="form.categoriesText" placeholder="剧情, 科幻, 治愈" />
         </el-form-item>
@@ -101,6 +142,7 @@ import { ElMessage } from 'element-plus';
 import {
   createMovieApi,
   getAdminMovieDetailApi,
+  importTmdbTopRatedApi,
   queryAdminMoviesApi,
   updateMovieApi,
   updateMovieStatusApi
@@ -110,11 +152,20 @@ import { movieYear, posterForMovie } from '@/utils/moviePresentation';
 
 interface MovieForm {
   title: string;
+  originalTitle: string;
+  originalLanguage: string;
   summary: string;
+  posterPath: string;
+  backdropPath: string;
   releaseDate: string | null;
   durationMinutes: number | null;
   score: number;
   status: number;
+  sourceProvider: string;
+  sourceId: string;
+  sourceUrl: string;
+  sourceRank: number | null;
+  voteCount: number | null;
   categoriesText: string;
   tagsText: string;
   directorsText: string;
@@ -124,8 +175,10 @@ interface MovieForm {
 const movies = ref<MovieListItemVO[]>([]);
 const loading = ref(false);
 const saving = ref(false);
+const importing = ref(false);
 const keyword = ref('');
 const statusFilter = ref<number | undefined>();
+const importLimit = ref<100 | 250>(250);
 const pageNo = ref(1);
 const pageSize = ref(9);
 const total = ref(0);
@@ -134,11 +187,20 @@ const editingId = ref<number | null>(null);
 
 const form = reactive<MovieForm>({
   title: '',
+  originalTitle: '',
+  originalLanguage: '',
   summary: '',
+  posterPath: '',
+  backdropPath: '',
   releaseDate: null,
   durationMinutes: 120,
   score: 0,
   status: 1,
+  sourceProvider: '',
+  sourceId: '',
+  sourceUrl: '',
+  sourceRank: null,
+  voteCount: null,
   categoriesText: '',
   tagsText: '',
   directorsText: '',
@@ -154,11 +216,20 @@ const resetForm = () => {
   editingId.value = null;
   Object.assign(form, {
     title: '',
+    originalTitle: '',
+    originalLanguage: '',
     summary: '',
+    posterPath: '',
+    backdropPath: '',
     releaseDate: null,
     durationMinutes: 120,
     score: 0,
     status: 1,
+    sourceProvider: '',
+    sourceId: '',
+    sourceUrl: '',
+    sourceRank: null,
+    voteCount: null,
     categoriesText: '',
     tagsText: '',
     directorsText: '',
@@ -170,11 +241,20 @@ const fillForm = (movie: MovieDetailVO) => {
   editingId.value = movie.id;
   Object.assign(form, {
     title: movie.title,
+    originalTitle: movie.originalTitle ?? '',
+    originalLanguage: movie.originalLanguage ?? '',
     summary: movie.summary ?? '',
+    posterPath: movie.posterPath ?? '',
+    backdropPath: movie.backdropPath ?? '',
     releaseDate: movie.releaseDate,
     durationMinutes: movie.durationMinutes ?? 120,
     score: movie.score ?? 0,
     status: movie.status,
+    sourceProvider: movie.sourceProvider ?? '',
+    sourceId: movie.sourceId ?? '',
+    sourceUrl: movie.sourceUrl ?? '',
+    sourceRank: movie.sourceRank,
+    voteCount: movie.voteCount,
     categoriesText: movie.categories.join(', '),
     tagsText: movie.tags.join(', '),
     directorsText: movie.directors.join(', '),
@@ -182,13 +262,27 @@ const fillForm = (movie: MovieDetailVO) => {
   });
 };
 
+const emptyToNull = (value: string) => {
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+};
+
 const toPayload = (): MovieUpsertDTO => ({
   title: form.title.trim(),
+  originalTitle: emptyToNull(form.originalTitle),
+  originalLanguage: emptyToNull(form.originalLanguage),
   summary: form.summary.trim(),
+  posterPath: emptyToNull(form.posterPath),
+  backdropPath: emptyToNull(form.backdropPath),
   releaseDate: form.releaseDate,
   durationMinutes: form.durationMinutes,
   score: form.score,
   status: form.status,
+  sourceProvider: emptyToNull(form.sourceProvider),
+  sourceId: emptyToNull(form.sourceId),
+  sourceUrl: emptyToNull(form.sourceUrl),
+  sourceRank: form.sourceRank,
+  voteCount: form.voteCount,
   categories: splitText(form.categoriesText),
   tags: splitText(form.tagsText),
   directors: splitText(form.directorsText),
@@ -211,6 +305,24 @@ const loadMovies = async () => {
     ElMessage.error('电影列表加载失败');
   } finally {
     loading.value = false;
+  }
+};
+
+const importTmdbTopRated = async () => {
+  try {
+    importing.value = true;
+    const { data } = await importTmdbTopRatedApi({ limit: importLimit.value, language: 'zh-CN' });
+    const result = data.data;
+    ElMessage.success(`TMDb 导入完成：新增 ${result.added}，更新 ${result.updated}，跳过 ${result.skipped}`);
+    if (result.failures.length) {
+      console.warn('TMDb import failures', result.failures);
+    }
+    await loadMovies();
+  } catch (error) {
+    console.error(error);
+    ElMessage.error('TMDb 导入失败，请检查后端 TMDB_READ_ACCESS_TOKEN 配置');
+  } finally {
+    importing.value = false;
   }
 };
 
@@ -308,6 +420,12 @@ onMounted(loadMovies);
   align-items: center;
   gap: 8px;
   justify-content: space-between;
+}
+
+.tag-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .topline strong {

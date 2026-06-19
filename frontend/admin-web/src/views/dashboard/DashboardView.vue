@@ -190,6 +190,7 @@ const loadAiUsage = async () => {
 
 const sceneName = (scenario: string) => {
   if (scenario === 'MOVIE_ADVICE') return 'AI 选片';
+  if (scenario === 'MOVIE_INSIGHT') return '影片解读';
   if (scenario === 'REVIEW_ASSIST') return '影评助手';
   if (scenario === 'MODERATION_SUMMARY') return '治理摘要';
   return scenario;

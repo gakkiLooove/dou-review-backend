@@ -3,6 +3,7 @@ package com.doureview.modules.search.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.doureview.common.constants.ErrorCode;
 import com.doureview.common.exception.BizException;
+import com.doureview.config.TmdbProperties;
 import com.doureview.modules.content.entity.Movie;
 import com.doureview.modules.content.mapper.MovieMapper;
 import com.doureview.modules.review.entity.Review;
@@ -31,15 +32,18 @@ public class SearchServiceImpl implements SearchService {
     private final ReviewMapper reviewMapper;
     private final ReviewContentMapper reviewContentMapper;
     private final SearchIndexService searchIndexService;
+    private final TmdbProperties tmdbProperties;
 
     public SearchServiceImpl(MovieMapper movieMapper,
                              ReviewMapper reviewMapper,
                              ReviewContentMapper reviewContentMapper,
-                             SearchIndexService searchIndexService) {
+                             SearchIndexService searchIndexService,
+                             TmdbProperties tmdbProperties) {
         this.movieMapper = movieMapper;
         this.reviewMapper = reviewMapper;
         this.reviewContentMapper = reviewContentMapper;
         this.searchIndexService = searchIndexService;
+        this.tmdbProperties = tmdbProperties;
     }
 
     @Override
@@ -52,7 +56,7 @@ public class SearchServiceImpl implements SearchService {
 
         List<SearchResultVO> esResults = searchIndexService.search(keyword, limit);
         if (!esResults.isEmpty()) {
-            return esResults;
+            return enrichPosterUrls(esResults);
         }
 
         List<SearchResultVO> results = new ArrayList<>();
@@ -62,7 +66,7 @@ public class SearchServiceImpl implements SearchService {
                         .and(query -> query.like(Movie::getTitle, keyword).or().like(Movie::getSummary, keyword))
                         .orderByDesc(Movie::getScore)
                         .last("LIMIT " + limit))
-                .forEach(movie -> results.add(new SearchResultVO("movie", movie.getId(), movie.getTitle())));
+                .forEach(movie -> results.add(new SearchResultVO("movie", movie.getId(), movie.getTitle(), tmdbProperties.posterUrl(movie.getPosterPath()))));
 
         List<ReviewContent> matchedContents = reviewContentMapper.selectList(new LambdaQueryWrapper<ReviewContent>()
                 .like(ReviewContent::getContent, keyword)
@@ -77,10 +81,36 @@ public class SearchServiceImpl implements SearchService {
             reviews.forEach(review -> {
                 ReviewContent content = contentMap.get(review.getId());
                 String title = content == null ? "影评" : summarize(content.getContent());
-                results.add(new SearchResultVO("review", review.getId(), title));
+                results.add(new SearchResultVO("review", review.getId(), title, posterUrlForReview(review)));
             });
         }
         return results.stream().limit(limit).toList();
+    }
+
+    private List<SearchResultVO> enrichPosterUrls(List<SearchResultVO> rows) {
+        for (SearchResultVO row : rows) {
+            if (row == null || row.getPosterUrl() != null || row.getRefId() == null) {
+                continue;
+            }
+            if ("movie".equals(row.getType())) {
+                Movie movie = movieMapper.selectById(row.getRefId());
+                if (movie != null) {
+                    row.setPosterUrl(tmdbProperties.posterUrl(movie.getPosterPath()));
+                }
+            } else if ("review".equals(row.getType())) {
+                Review review = reviewMapper.selectById(row.getRefId());
+                row.setPosterUrl(posterUrlForReview(review));
+            }
+        }
+        return rows;
+    }
+
+    private String posterUrlForReview(Review review) {
+        if (review == null || review.getMovieId() == null) {
+            return null;
+        }
+        Movie movie = movieMapper.selectById(review.getMovieId());
+        return movie == null ? null : tmdbProperties.posterUrl(movie.getPosterPath());
     }
 
     private String summarize(String content) {

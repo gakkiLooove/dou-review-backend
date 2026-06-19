@@ -10,8 +10,10 @@
         <el-menu-item index="/movies">电影</el-menu-item>
         <el-menu-item index="/search">搜索</el-menu-item>
         <el-menu-item index="/messages">消息</el-menu-item>
+        <el-menu-item index="/about">来源</el-menu-item>
       </el-menu>
       <div class="header-actions">
+        <RouterLink to="/profile?tab=movies" class="saved-entry">我的片单</RouterLink>
         <RouterLink to="/profile" class="profile-entry">
           <span class="viewer-name">{{ authStore.userInfo?.nickname || '观影用户' }}</span>
           <span class="profile-label">我的</span>
@@ -39,6 +41,7 @@ const activePath = computed(() => {
   if (route.path.startsWith('/movies')) return '/movies';
   if (route.path.startsWith('/search')) return '/search';
   if (route.path.startsWith('/messages')) return '/messages';
+  if (route.path.startsWith('/about')) return '/about';
   return '';
 });
 const authStore = useAuthStore();
@@ -139,6 +142,24 @@ const logout = async () => {
   gap: 10px;
   margin-left: auto;
 }
+
+.saved-entry {
+  border: 1px solid rgba(36, 48, 71, 0.1);
+  border-radius: 999px;
+  padding: 8px 12px;
+  color: var(--dr-text);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.saved-entry:hover {
+  color: var(--dr-orange);
+  border-color: rgba(255, 122, 69, 0.28);
+  background: #fff7ee;
+}
+
 .profile-entry {
   display: inline-flex;
   align-items: center;

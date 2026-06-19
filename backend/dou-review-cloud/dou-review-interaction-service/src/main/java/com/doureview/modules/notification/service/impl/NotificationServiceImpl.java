@@ -1,6 +1,7 @@
 package com.doureview.modules.notification.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.doureview.common.cache.CacheKeys;
 import com.doureview.common.cache.CacheService;
 import com.doureview.common.constants.ErrorCode;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 public class NotificationServiceImpl implements NotificationService {
 
     private static final int NOT_DELETED = 0;
+    private static final int DELETED = 1;
 
     private final NotificationMapper notificationMapper;
     private final NotificationReadMapper notificationReadMapper;
@@ -116,5 +118,48 @@ public class NotificationServiceImpl implements NotificationService {
         read.setReadTime(LocalDateTime.now());
         notificationReadMapper.insert(read);
         cacheService.delete(CacheKeys.notificationUnread(userId));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteRead(Long notificationId) {
+        Long userId = SecurityUtil.currentUserId();
+        Notification notification = notificationMapper.selectOne(new LambdaQueryWrapper<Notification>()
+                .eq(Notification::getId, notificationId)
+                .eq(Notification::getUserId, userId)
+                .eq(Notification::getIsDeleted, NOT_DELETED));
+        if (notification == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "Notification not found");
+        }
+        NotificationRead read = notificationReadMapper.selectOne(new LambdaQueryWrapper<NotificationRead>()
+                .eq(NotificationRead::getNotificationId, notificationId)
+                .eq(NotificationRead::getUserId, userId));
+        if (read == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "Unread notification cannot be deleted");
+        }
+        notification.setIsDeleted(DELETED);
+        notificationMapper.updateById(notification);
+        cacheService.delete(CacheKeys.notificationUnread(userId));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteAllRead() {
+        Long userId = SecurityUtil.currentUserId();
+        List<Long> readIds = notificationReadMapper.selectList(new LambdaQueryWrapper<NotificationRead>()
+                        .eq(NotificationRead::getUserId, userId))
+                .stream()
+                .map(NotificationRead::getNotificationId)
+                .toList();
+        if (readIds.isEmpty()) {
+            return 0;
+        }
+        int updated = notificationMapper.update(null, new LambdaUpdateWrapper<Notification>()
+                .set(Notification::getIsDeleted, DELETED)
+                .eq(Notification::getUserId, userId)
+                .eq(Notification::getIsDeleted, NOT_DELETED)
+                .in(Notification::getId, readIds));
+        cacheService.delete(CacheKeys.notificationUnread(userId));
+        return updated;
     }
 }

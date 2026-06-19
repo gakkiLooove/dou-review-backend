@@ -5,6 +5,7 @@ public class SearchResultVO {
     private String type;
     private Long refId;
     private String title;
+    private String posterUrl;
 
     public SearchResultVO() {
     }
@@ -13,6 +14,13 @@ public class SearchResultVO {
         this.type = type;
         this.refId = refId;
         this.title = title;
+    }
+
+    public SearchResultVO(String type, Long refId, String title, String posterUrl) {
+        this.type = type;
+        this.refId = refId;
+        this.title = title;
+        this.posterUrl = posterUrl;
     }
 
     public String getType() {
@@ -27,6 +35,10 @@ public class SearchResultVO {
         return title;
     }
 
+    public String getPosterUrl() {
+        return posterUrl;
+    }
+
     public void setType(String type) {
         this.type = type;
     }
@@ -37,5 +49,9 @@ public class SearchResultVO {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public void setPosterUrl(String posterUrl) {
+        this.posterUrl = posterUrl;
     }
 }
